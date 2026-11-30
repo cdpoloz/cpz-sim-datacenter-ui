@@ -4,6 +4,7 @@ import com.cpz.sim.datacenter.config.definition.*;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.processing.controls.controls.geometry.ControlBounds;
+import com.cpz.processing.controls.controls.geometry.ResolvedBounds;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -12,6 +13,7 @@ public final class RoomMap {
     public record Rack(RackLocation location, String row, List<String> slots) { }
     public record Placement(Rack rack, ControlBounds bounds) { }
     public record Geometry(Map<String, ControlBounds> columns, Map<String, ControlBounds> rows, List<Placement> racks) { }
+    private static final RackLocation PREFERRED_INITIAL_RACK = new RackLocation("C01", "R01");
     private final List<String> columns, rows;
     private final List<Rack> racks;
     private final List<HotAisleDefinition> hotAisles;
@@ -48,6 +50,29 @@ public final class RoomMap {
     public List<String> columns() { return columns; }
     public List<Rack> racks() { return racks; }
     public List<HotAisleDefinition> hotAisles() { return hotAisles; }
+    static float columnOutlineWidth(float columnWidth) { return columnWidth * .55f; }
+    static Optional<ResolvedBounds> aisleOutline(Geometry geometry, HotAisleDefinition aisle,
+                                                 ResolvedBounds content, int width, int height) {
+        if (aisle == null) return Optional.empty();
+        var columns = aisle.columns().stream().map(geometry.columns()::get).filter(Objects::nonNull)
+                .map(bounds -> bounds.resolve(width, height)).toList();
+        if (columns.isEmpty()) return Optional.empty();
+        float left = Float.POSITIVE_INFINITY, right = Float.NEGATIVE_INFINITY;
+        for (var column : columns) {
+            float center = column.x() + column.width() / 2;
+            float halfOutline = columnOutlineWidth(column.width()) / 2;
+            left = Math.min(left, center - halfOutline);
+            right = Math.max(right, center + halfOutline);
+        }
+        float top = columns.getFirst().y() + columns.getFirst().height();
+        return Optional.of(new ResolvedBounds(left, top, right - left, content.y() + content.height() - top));
+    }
+    static float rowLabelRight(int width) { return width * .044f; }
+    static float columnLabelY(ResolvedBounds column) { return column.y() + column.height() * .42f; }
+    RackLocation initialRack() {
+        return racks.stream().map(Rack::location).filter(PREFERRED_INITIAL_RACK::equals)
+                .findFirst().orElse(racks.getFirst().location());
+    }
     public RackLocation selected() { return selected; }
     public void clearSelection() { selected = null; }
     public void select(RackLocation location) {

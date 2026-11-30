@@ -30,16 +30,17 @@ final class CoolingRoomPanel {
     private final Label help;
     private RuntimeLayout layout;
     private int width, height, page;
+    private int unmappedFanCount;
     private boolean visible;
 
     CoolingRoomPanel(PApplet sketch, PFont font, RuntimeSession session, RuntimeLayout layout) {
         this.sketch = sketch; this.font = font; this.session = session; this.layout = layout;
         width = sketch.width; height = sketch.height; units = session.coolingUnits();
-        tab = button("Cooling", tabBounds());
+        tab = button("", RoomMapArtwork.coolingTabBounds(width, height));
         tab.setClickListener(() -> { visible = !visible; refresh(); });
         for (var type : List.of(CoolingUnitType.SUPPLY, CoolingUnitType.EXHAUST)) {
             var button = button("", rect(.5f, .1f, .3f, .07f));
-            button.setClickListener(() -> { session.setCoolingGroup(type, session.coolingActive(type) == 0); refresh(); });
+            button.setClickListener(() -> { session.toggleCoolingGroup(type); refresh(); });
             masters.add(button);
         }
         for (var unit : units) {
@@ -63,19 +64,14 @@ final class CoolingRoomPanel {
         style.strokeWeight = 1; style.strokeWeightHover = 2; button.setStyle(new DefaultButtonStyle(style));
         button.setTextSize(ControlMeasure.relative(.014f)); return button;
     }
-    // Buttons use centre coordinates. All dimensions are relative to surface height.
-    private ControlBounds tabBounds() {
-        return RoomMapArtwork.bounds((float) width / height, 1510, 302, 1670, 349);
-    }
-
     private ControlBounds rect(float x, float y, float w, float h) {
         var b = layout.contentBounds(ROOM).resolve(width, height);
         return ControlBounds.relative((b.x()+b.width()*x)/width, (b.y()+b.height()*y)/height, b.width()*w/height, b.height()*h/height);
     }
     void resize(RuntimeLayout layout, int width, int height) {
         this.layout = layout; this.width = width; this.height = height;
-        tab.setBounds(tabBounds());
-        tab.setTextSize(ControlMeasure.relative(Math.min(.014f, width / (float) height * .008f)));
+        tab.setBounds(RoomMapArtwork.coolingTabBounds(width, height));
+        updateTab();
         for (int i=0;i<2;i++) masters.get(i).setBounds(rect(i == 0 ? .25f : .75f, .13f, .46f, .085f));
         for (int i=0;i<unitButtons.size();i++) unitButtons.get(i).setBounds(rect(.5f, .28f+(i%PAGE_SIZE)*.072f, .9f, .064f));
         navigation.get(0).setBounds(rect(.25f,.94f,.35f,.075f));
@@ -85,8 +81,24 @@ final class CoolingRoomPanel {
     }
     private int maxPage() { return Math.max(0, (units.size()-1)/PAGE_SIZE); }
     boolean showing() { return visible; }
-    void refresh() {
-        tab.setText(visible ? "Map" : "Cooling");
+    void setUnmappedFanCount(int count) {
+        unmappedFanCount = count;
+        if (count == 0 && visible) {
+            visible = false;
+            refresh();
+        } else {
+            updateTab();
+        }
+    }
+    private void updateTab() {
+        String text = visible ? "Map" : "Cooling +" + unmappedFanCount;
+        tab.setText(text);
+        tab.setVisible(visible || unmappedFanCount > 0);
+        float tabWidth = RoomMapArtwork.coolingTabBounds(width, height).resolve(width, height).width();
+        tab.setTextSize(ControlMeasure.absolute(Math.min(.014f * height, tabWidth * 1.35f / text.length())));
+    }
+    private void refresh() {
+        updateTab();
         help.setText("Group ON if any unit is on · Page " + (page+1) + "/" + (maxPage()+1));
         help.setVisible(visible);
         for (int i=0;i<2;i++) {
@@ -104,8 +116,9 @@ final class CoolingRoomPanel {
         navigation.forEach(b -> b.setVisible(visible));
     }
     void pointer(PointerEvent event) {
+        boolean wasVisible = visible;
         tab.handlePointerEvent(event);
-        if (!visible) return;
+        if (!wasVisible || !visible) return;
         masters.forEach(b -> b.handlePointerEvent(event));
         unitButtons.forEach(b -> b.handlePointerEvent(event));
         navigation.forEach(b -> b.handlePointerEvent(event));

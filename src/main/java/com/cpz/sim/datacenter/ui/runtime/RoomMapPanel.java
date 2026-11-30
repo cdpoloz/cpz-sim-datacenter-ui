@@ -1,9 +1,19 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.processing.controls.controls.button.Button;
+import com.cpz.processing.controls.controls.button.state.ButtonViewState;
+import com.cpz.processing.controls.controls.button.style.ButtonStyle;
+import com.cpz.processing.controls.controls.geometry.ControlBounds;
 import com.cpz.processing.controls.controls.geometry.ControlMeasure;
 import com.cpz.processing.controls.core.input.PointerEvent;
 import com.cpz.processing.controls.controls.label.Label;
+import com.cpz.processing.controls.controls.toggle.config.ToggleStyleConfig;
+import com.cpz.processing.controls.controls.toggle.state.ToggleViewState;
+import com.cpz.processing.controls.controls.toggle.style.ParametricToggleStyle;
+import com.cpz.processing.controls.controls.toggle.style.render.SvgShapeRenderer;
+import com.cpz.processing.controls.core.theme.ThemeSnapshot;
+import com.cpz.sim.datacenter.config.definition.HotAisleDefinition;
+import com.cpz.sim.datacenter.cooling.CoolingUnitType;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.sim.datacenter.model.ServerRole;
 import com.cpz.sim.datacenter.ui.ui.HealthPresentation;
@@ -15,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -38,9 +49,11 @@ final class RoomMapPanel {
     private final Map<String, Label> mapLabels, headerLabels;
     private final Map<Label, Float> labelSizes = new LinkedHashMap<>();
     private final Map<RackLocation, RackControl> racks = new LinkedHashMap<>();
+    private final Map<String, Button> fans = new LinkedHashMap<>();
+    private final List<Button> masters;
+    private final ParametricToggleStyle supplyFanStyle, exhaustFanStyle;
     private final Set<RackLocation> aiRacks, cooledRacks;
     private RoomMap.Geometry geometry;
-    private String selectedText = "";
 
     RoomMapPanel(PApplet sketch, PFont font, RoomMap room, RuntimeSession session, RuntimeLayout layout,
                  Consumer<RackLocation> select) {
@@ -49,6 +62,10 @@ final class RoomMapPanel {
         this.room = room;
         this.session = session;
         this.artwork = new RoomMapArtwork(sketch);
+        supplyFanStyle = fanStyle(0xff2e3c4a, 0xff7a9dbe);
+        exhaustFanStyle = fanStyle(0xff800033, 0xffff0066);
+        masters = List.of(createMaster(CoolingUnitType.SUPPLY, "tglSupply"),
+                createMaster(CoolingUnitType.EXHAUST, "tglExhaust"));
         mapLabels = SharedLabels.load(sketch, "data/config/labels.json", MAP_LABELS);
         headerLabels = SharedLabels.load(sketch, "data/config/labels.json", HEADER_LABELS);
         for (var labels : List.of(mapLabels, headerLabels)) {
@@ -84,8 +101,59 @@ final class RoomMapPanel {
             control.button().setBounds(placement.bounds());
             control.indicators().place(placement.bounds().resolve(sketch.width, sketch.height));
         }
+        var cooling = session.definition().cooling();
+        var supply = RoomSupplyPlacement.resolve(cooling, geometry, sketch.width, sketch.height);
+        var exhaust = RoomExhaustPlacement.resolve(cooling, room, geometry, supply, sketch.width, sketch.height);
+        fans.keySet().removeIf(code -> !supply.containsKey(code) && !exhaust.containsKey(code));
+        supply.forEach((code, bounds) -> fans.computeIfAbsent(code, key -> createUnitFan(key, bounds, supplyFanStyle)).setBounds(bounds));
+        exhaust.forEach((code, bounds) -> fans.computeIfAbsent(code, key -> createUnitFan(key, bounds, exhaustFanStyle)).setBounds(bounds));
         float scale = Math.min(1, ((float) sketch.width / sketch.height) / (1920f / 1014));
         labelSizes.forEach((label, size) -> label.setTextSize(ControlMeasure.relative(size * scale)));
+    }
+
+    int unmappedFanCount() {
+        return (int) session.coolingUnits().stream().filter(unit -> !fans.containsKey(unit.code())).count();
+    }
+
+    private ParametricToggleStyle fanStyle(int off, int on) {
+        var config = new ToggleStyleConfig();
+        config.stateColors = new Integer[]{off, on};
+        config.hoverBlendWithWhite = .18f;
+        config.pressedBlendWithBlack = .20f;
+        config.strokeWidth = 0f;
+        config.strokeWidthHover = 0f;
+        config.setShapeRenderer(new SvgShapeRenderer(sketch, "data/img/tgl/tglFan.svg"));
+        return new ParametricToggleStyle(config);
+    }
+
+    private Button createMaster(CoolingUnitType type, String code) {
+        var config = FixedToggleConfig.load(sketch, code);
+        var master = createFan(code, config.getBounds(), FixedToggleConfig.style(sketch, config.getStyle()),
+                () -> session.coolingGroupEnabled(type), () -> session.toggleCoolingGroup(type));
+        master.setVisible(session.coolingUnits().stream().filter(unit -> unit.type() == type).count() >= 2);
+        return master;
+    }
+
+    private Button createUnitFan(String code, ControlBounds bounds, ParametricToggleStyle style) {
+        return createFan(code, bounds, style, () -> session.coolingEnabled(code),
+                () -> session.setCoolingEnabled(code, !session.coolingEnabled(code)));
+    }
+
+    private Button createFan(String label, ControlBounds bounds, ParametricToggleStyle style,
+                             BooleanSupplier active, Runnable click) {
+        var button = new Button(sketch, label, bounds);
+        button.setClickListener(click::run);
+        button.setStyle(new ButtonStyle() {
+            @Override public void render(PApplet applet, ButtonViewState state, ThemeSnapshot theme) {
+                style.render(applet, new ToggleViewState(state.x(), state.y(), state.width(), state.height(),
+                        active.getAsBoolean() ? 1 : 0, 2, state.hovered(), state.pressed(), state.enabled()), theme);
+            }
+
+            @Override public ThemeSnapshot getThemeSnapshot() {
+                return style.getThemeSnapshot();
+            }
+        });
+        return button;
     }
 
     void refresh() {
@@ -109,18 +177,6 @@ final class RoomMapPanel {
         var airLabel = mapLabels.get("lblRoomAirTemperatureValue");
         airLabel.setText(Double.isFinite(air) ? session.formatTemperature(air) : "--");
         airLabel.setTextColor(Double.isFinite(air) ? thermalColor(air) : COLOR_WHITE_LABEL);
-        updateSelection();
-    }
-
-    void updateSelection() {
-        var selected = room.selected();
-        if (selected == null) {
-            selectedText = "No rack selected";
-            return;
-        }
-        double temperature = RackDisplay.temperature(session.snapshot().operationalSnapshot().racks().get(selected));
-        selectedText = selected.column() + " / " + selected.rackCode().value() + "  "
-                + (Double.isFinite(temperature) ? session.formatTemperature(temperature) : "--");
     }
 
     private int thermalColor(double temperature) {
@@ -133,9 +189,11 @@ final class RoomMapPanel {
 
     void pointer(PointerEvent event) {
         racks.values().forEach(control -> control.button().handlePointerEvent(event));
+        fans.values().forEach(button -> button.handlePointerEvent(event));
+        masters.forEach(button -> button.handlePointerEvent(event));
     }
 
-    void draw(RuntimeLayout layout, boolean cooling) {
+    void draw(RuntimeLayout layout, boolean cooling, HotAisleDefinition selectedAisle) {
         artwork.draw(sketch, layout, cooling);
         sketch.pushStyle();
         sketch.textFont(font);
@@ -148,6 +206,9 @@ final class RoomMapPanel {
         if (!cooling) {
             mapLabels.values().forEach(Label::draw);
             drawGrid(layout);
+            fans.values().forEach(Button::draw);
+            masters.forEach(Button::draw);
+            drawAisleOutline(layout, selectedAisle);
         }
         sketch.popStyle();
     }
@@ -162,20 +223,21 @@ final class RoomMapPanel {
         geometry.columns().forEach((column, bounds) -> {
             var b = bounds.resolve(w, h);
             float x = b.x() + b.width() / 2;
-            boolean selected = room.selected() != null && column.equals(room.selected().column());
             sketch.noFill();
-            sketch.stroke(selected ? 0xff00e0e0 : COLOR_BLUE_LABEL);
-            sketch.strokeWeight((selected ? 3 : 2) * scale);
-            sketch.rect(x - b.width() * .275f, b.y() + b.height(), b.width() * .55f,
+            sketch.stroke(COLOR_BLUE_LABEL);
+            sketch.strokeWeight(2 * scale);
+            float outlineWidth = RoomMap.columnOutlineWidth(b.width());
+            sketch.rect(x - outlineWidth / 2, b.y() + b.height(), outlineWidth,
                     content.height() - b.height(), 5 * scale);
             sketch.fill(COLOR_WHITE_LABEL);
-            sketch.text(column, x, b.y() + b.height() * .42f);
+            sketch.text(column, x, RoomMap.columnLabelY(b));
         });
+        sketch.fill(COLOR_WHITE_LABEL);
         sketch.textAlign(PApplet.RIGHT, PApplet.CENTER);
         sketch.textSize(Math.min(23 * scale, content.height() / geometry.rows().size() * .52f));
         geometry.rows().forEach((row, bounds) -> {
             var b = bounds.resolve(w, h);
-            sketch.text(row, sketch.width * .044f, b.y());
+            sketch.text(row, RoomMap.rowLabelRight(w), b.y());
         });
         for (var placement : geometry.racks()) {
             var rack = placement.rack();
@@ -195,10 +257,31 @@ final class RoomMapPanel {
                 sketch.text(code, b.x(), b.y());
             }
         }
-        sketch.fill(COLOR_WHITE_LABEL);
-        sketch.textAlign(PApplet.LEFT, PApplet.CENTER);
-        sketch.textSize(23 * scale);
-        // Keep the selection between the rack grid and the artwork's legend.
-        sketch.text(selectedText, w * .036f, h * 1112f / 1986f);
+    }
+
+    private void drawAisleOutline(RuntimeLayout layout, HotAisleDefinition selectedAisle) {
+        int w = sketch.width, h = sketch.height;
+        var content = layout.contentBounds(RuntimeLayout.Area.ROOM).resolve(w, h);
+        float scale = Math.min(w / 3840f, h / 1986f);
+        RoomMap.aisleOutline(geometry, selectedAisle, content, w, h).ifPresent(outline -> {
+            float columnWidth = content.width() / geometry.columns().size();
+            // Use a small fraction of the space left for labels, fans and the legend.
+            float columnInset = (columnWidth - RoomMap.columnOutlineWidth(columnWidth)) / 2;
+            float headerSpace = outline.y() - content.y();
+            float legendSpace = RoomMapArtwork.legendTop(h) - (outline.y() + outline.height());
+            float margin = Math.min(Math.max(3, 10 * scale),
+                    Math.min(columnInset / 4, Math.min(headerSpace / 4, legendSpace / 5)));
+            float left = outline.x() - margin;
+            float top = outline.y() - margin;
+            float right = outline.x() + outline.width() + margin;
+            float bottom = outline.y() + outline.height() + margin;
+            sketch.noFill();
+            sketch.stroke(0xff00e0e0);
+            sketch.strokeWeight(Math.max(2, 3 * scale));
+            sketch.line(left, top, right, top);
+            sketch.line(right, top, right, bottom);
+            sketch.line(right, bottom, left, bottom);
+            sketch.line(left, bottom, left, top);
+        });
     }
 }
