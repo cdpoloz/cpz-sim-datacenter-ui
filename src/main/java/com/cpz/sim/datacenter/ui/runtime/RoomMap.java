@@ -48,6 +48,7 @@ public final class RoomMap {
     public List<String> columns() { return columns; }
     public List<Rack> racks() { return racks; }
     public List<HotAisleDefinition> hotAisles() { return hotAisles; }
+    static float columnOutlineWidth(float columnWidth) { return columnWidth * .55f; }
     public RackLocation selected() { return selected; }
     public void clearSelection() { selected = null; }
     public void select(RackLocation location) {
