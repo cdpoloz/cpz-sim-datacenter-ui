@@ -180,6 +180,7 @@ public final class RuntimeView implements AutoCloseable {
         aisleMode.setClickListener(() -> { aisleCooling = !aisleCooling; updateAisle(); });
         rackPanel = new RackPanel(sketch, font, room, session, layout);
         coolingPanel = new CoolingRoomPanel(sketch, font, session, layout);
+        coolingPanel.setUnmappedFanCount(mapPanel.unmappedFanCount());
         rackCoolingPanel = new RackCoolingPanel(sketch, font, session, room, layout);
         summaryPanel = new SummaryPanel(sketch, font, layout);
         trendsPanel = new TrendsPanel(sketch, font, layout, session);
@@ -203,7 +204,7 @@ public final class RuntimeView implements AutoCloseable {
         });
         updateStatus();
         mapPanel.refresh();
-        updateAisle();
+        select(room.initialRack());
     }
 
     private com.cpz.processing.controls.controls.geometry.ControlBounds aisleTextBounds(float y, float h) {
@@ -220,7 +221,7 @@ public final class RuntimeView implements AutoCloseable {
         return com.cpz.processing.controls.controls.geometry.ControlBounds.relative((b.x()+b.width()*.5f)/layoutWidth,
                 (b.y()+b.height()*.05f)/layoutHeight, b.width()*.43f/layoutHeight, b.height()*.085f/layoutHeight);
     }
-    private void changeAisle(int direction) { aisle.change(direction); mapPanel.updateSelection(); updateAisle(); rackPanel.refresh(); rackCoolingPanel.refresh(); }
+    private void changeAisle(int direction) { aisle.change(direction); refreshSelection(); }
     private void updateAisle() {
         var selected = aisle.selected();
         trendsPanel.refresh(selected == null ? null : selected.code());
@@ -315,7 +316,13 @@ public final class RuntimeView implements AutoCloseable {
 
     private void select(RackLocation location) {
         aisle.selectRack(location);
-        mapPanel.updateSelection(); updateAisle(); rackPanel.refresh(); rackCoolingPanel.refresh();
+        refreshSelection();
+    }
+
+    private void refreshSelection() {
+        updateAisle();
+        rackPanel.refresh();
+        rackCoolingPanel.refresh();
     }
 
     public void mouseEvent(MouseEvent event) {
@@ -414,6 +421,7 @@ public final class RuntimeView implements AutoCloseable {
             updateAisle();
             rackPanel.resize(layout, layoutWidth, layoutHeight);
             coolingPanel.resize(layout, layoutWidth, layoutHeight);
+            coolingPanel.setUnmappedFanCount(mapPanel.unmappedFanCount());
             rackCoolingPanel.resize(layout, layoutWidth, layoutHeight);
             summaryPanel.resize(layout, layoutWidth, layoutHeight);
             trendsPanel.resize(layout, layoutWidth, layoutHeight);
@@ -474,7 +482,7 @@ public final class RuntimeView implements AutoCloseable {
         panelTitles.values().forEach(Label::draw);
         footerLabel.draw();
         footerValueLabel.draw();
-        mapPanel.draw(layout, coolingPanel.showing());
+        mapPanel.draw(layout, coolingPanel.showing(), aisle.selected());
         coolingPanel.draw();
         aisleNavigation.forEach(Button::draw);
         aisleMode.draw();

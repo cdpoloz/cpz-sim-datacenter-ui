@@ -117,4 +117,46 @@ class RoomMapTest {
             }
         }
     }
+
+    @Test void selectedAisleOutlineCoversConfiguredColumnsAndTracksNavigationAndResize() {
+        var map = RoomMap.load();
+        var selection = new AisleSelection(map);
+        for (int[] size : new int[][]{{1920, 1014}, {800, 800}}) {
+            int width = size[0], height = size[1];
+            var layout = new RuntimeLayout(width, height);
+            var geometry = map.geometry(layout, width, height);
+            var content = layout.contentBounds(RuntimeLayout.Area.ROOM).resolve(width, height);
+
+            selection.selectRack(new RackLocation("C02", "R01"));
+            var fromC02 = RoomMap.aisleOutline(geometry, selection.selected(), content, width, height).orElseThrow();
+            selection.selectRack(new RackLocation("C03", "R01"));
+            var fromC03 = RoomMap.aisleOutline(geometry, selection.selected(), content, width, height).orElseThrow();
+            assertEquals(fromC02, fromC03);
+            assertOutlineSpans(geometry, fromC02, List.of("C02", "C03"), width, height);
+
+            selection.change(-1);
+            var first = RoomMap.aisleOutline(geometry, selection.selected(), content, width, height).orElseThrow();
+            assertEquals("HA01", selection.selected().code());
+            assertOutlineSpans(geometry, first, List.of("C01"), width, height);
+            assertNull(map.selected(), "Changing to another aisle clears the individual rack selection");
+
+            for (int i = 0; i < 4; i++) selection.change(1);
+            var last = RoomMap.aisleOutline(geometry, selection.selected(), content, width, height).orElseThrow();
+            assertEquals("HA05", selection.selected().code());
+            assertOutlineSpans(geometry, last, List.of("C08"), width, height);
+        }
+    }
+
+    private static void assertOutlineSpans(RoomMap.Geometry geometry,
+                                           com.cpz.processing.controls.controls.geometry.ResolvedBounds outline,
+                                           List<String> columns, int width, int height) {
+        var first = geometry.columns().get(columns.getFirst()).resolve(width, height);
+        var last = geometry.columns().get(columns.getLast()).resolve(width, height);
+        float expectedLeft = first.x() + (first.width() - RoomMap.columnOutlineWidth(first.width())) / 2;
+        float expectedRight = last.x() + (last.width() + RoomMap.columnOutlineWidth(last.width())) / 2;
+        assertEquals(expectedLeft, outline.x(), .001f);
+        assertEquals(expectedRight - expectedLeft, outline.width(), .001f);
+        assertTrue(columns.size() == 1 || outline.width() > RoomMap.columnOutlineWidth(first.width()),
+                "A shared-aisle outline must include the space between its columns");
+    }
 }

@@ -1,6 +1,11 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
+import com.cpz.processing.controls.controls.label.Label;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
+import com.cpz.sim.datacenter.model.RackLocation;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import processing.core.PApplet;
 import processing.event.KeyEvent;
 import processing.event.MouseEvent;
@@ -92,6 +97,7 @@ class RuntimeSessionTest {
         var sketch = new RuntimeTestApplet(1920, 1014);
         var layout = new RuntimeLayout(sketch.width, sketch.height);
         var view = new RuntimeView(sketch, layout, null, room, new RuntimeSession(definition, properties()), new RuntimeClock(properties(), () -> 0));
+        assertInitialSelection(view, room, "R01");
         var rack = new com.cpz.sim.datacenter.model.RackLocation("C02", "R01");
         var roomBounds = room.geometry(layout, sketch.width, sketch.height).racks().stream().filter(p -> p.rack().location().equals(rack)).findFirst().orElseThrow().bounds().resolve(sketch.width, sketch.height);
         click(view, roomBounds.x(), roomBounds.y()); assertEquals(rack, room.selected());
@@ -101,10 +107,54 @@ class RuntimeSessionTest {
         click(view, aisleBounds.x(), aisleBounds.y()); assertEquals(target, room.selected());
         click(view, roomBounds.x(), roomBounds.y()); assertEquals(rack, room.selected());
         sketch.width = 800; sketch.height = 800;
+        view.mouseEvent(new MouseEvent(this, 0, MouseEvent.MOVE, 0, 0, 0, 0, 0));
+        assertEquals(rack, room.selected());
         var resizedLayout = new RuntimeLayout(800, 800);
         var resizedSelection = new AisleSelection(room); resizedSelection.selectRack(rack);
         var resized = resizedSelection.geometry(resizedLayout, 800, 800).racks().get(target).resolve(800, 800);
         click(view, resized.x(), resized.y()); assertEquals(target, room.selected());
+    }
+
+    @Test void viewStartsWithTheFirstRackInMapOrderWhenThePreferredRackIsMissing() throws Exception {
+        var mapper = new ObjectMapper();
+        var json = (ObjectNode) mapper.readTree(Path.of("data/config/datacenter.json").toFile());
+        removePreferredRack((ArrayNode) json.at("/layout/racks"), "code");
+        removePreferredRack(json.withArray("servers"), "rackCode");
+        removePreferredRack((ArrayNode) json.at("/rackCooling/units"), "rackCode");
+        json.at("/cooling/zones").forEach(zone -> {
+            if (zone.path("code").asText().equals("ZONE-C01-TOP")) ((ArrayNode) zone.get("rackCodes")).remove(0);
+        });
+        var path = temp.resolve("without-preferred-rack.json");
+        mapper.writeValue(path.toFile(), json);
+        var definition = new JsonDatacenterConfigLoader().load(path);
+        var room = new RoomMap(definition.layout());
+        var sketch = new RuntimeTestApplet(1920, 1014);
+        var props = properties();
+        try (var view = new RuntimeView(sketch, new RuntimeLayout(sketch.width, sketch.height), null, room,
+                new RuntimeSession(definition, props), new RuntimeClock(props, () -> 0))) {
+            assertInitialSelection(view, room, "R02");
+        }
+    }
+
+    private static void removePreferredRack(ArrayNode entries, String rackField) {
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            var entry = entries.get(i);
+            if (entry.path("column").asText().equals("C01") && entry.path(rackField).asText().equals("R01")) {
+                entries.remove(i);
+            }
+        }
+    }
+
+    private static void assertInitialSelection(RuntimeView view, RoomMap room, String rack) throws Exception {
+        assertEquals(new RackLocation("C01", rack), room.selected());
+        assertEquals("HA01  C01", ((Label) field(view, "aisleTitle")).getText());
+        assertEquals("C01 / " + rack, ((Label) field(field(view, "rackPanel"), "title")).getText());
+    }
+
+    private static Object field(Object object, String name) throws Exception {
+        var field = object.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(object);
     }
 
     @Test void initialAlertsOpenWhilePausedAndOutsideClickDoesNotSelectRack() throws Exception {
@@ -118,7 +168,7 @@ class RuntimeSessionTest {
         var sketch = new RuntimeTestApplet(1920, 993);
         var layout = new RuntimeLayout(sketch.width, sketch.height);
         var trigger = layout.alertTriggerBounds(sketch.width, sketch.height).resolve(sketch.width, sketch.height);
-        var rack = room.geometry(layout, sketch.width, sketch.height).racks().getFirst();
+        var rack = room.geometry(layout, sketch.width, sketch.height).racks().get(1);
         var rackBounds = rack.bounds().resolve(sketch.width, sketch.height);
         var escape = new KeyEvent(this, 0, KeyEvent.PRESS, 0, PApplet.ESC, PApplet.ESC);
 
@@ -129,7 +179,7 @@ class RuntimeSessionTest {
             click(view, trigger.x(), trigger.y());
             click(view, rackBounds.x(), rackBounds.y());
             assertFalse(view.closeAlertsOnEscape(escape), "The outside click must close the list");
-            assertNull(room.selected(), "The closing gesture must not reach the rack");
+            assertEquals(new RackLocation("C01", "R01"), room.selected(), "The closing gesture must preserve the prior selection");
             click(view, rackBounds.x(), rackBounds.y());
             assertEquals(rack.rack().location(), room.selected());
         }

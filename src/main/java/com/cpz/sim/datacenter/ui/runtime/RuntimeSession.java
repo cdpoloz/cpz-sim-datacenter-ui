@@ -29,6 +29,7 @@ public final class RuntimeSession {
     private final Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles;
     private final DatacenterDefinition definition;
     private final CoolingSystem cooling;
+    private final List<Unit> coolingUnits;
     private final SimulationThermalPipeline thermalPipeline;
     record Unit(String code, CoolingUnitType type) { }
     record RackCooling(RackCoolingUnitDefinition definition, boolean enabled, double electricalWatts,
@@ -44,6 +45,9 @@ public final class RuntimeSession {
         range = new TemperatureRangeCalculator().calculate(dc, options);
         cooling = new CoolingSystem(new CoolingConfigurationFactory().create(definition, dc)
                 .orElseThrow(() -> new IllegalStateException("The datacenter configuration does not contain a cooling block.")));
+        coolingUnits = cooling.configuration().units().stream()
+                .filter(unit -> unit.type() == CoolingUnitType.SUPPLY || unit.type() == CoolingUnitType.EXHAUST)
+                .map(unit -> new Unit(unit.code(), unit.type())).toList();
         var reference = new CoolingSnapshotTemperatureReferenceProvider(cooling.configuration());
         var temperature = new TemperatureSystem(dc, options, new SimpleServerTemperatureModel(), reference);
         var noise = new FractalNoise(new PerlinNoise(1234L), 5, 1.0f, 2.0f, 0.5f);
@@ -82,13 +86,17 @@ public final class RuntimeSession {
     public String formatTemperature(double value) { return String.format(Locale.ROOT, temperatureFormat, value); }
     Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles() { return serverRoles; }
     DatacenterDefinition definition() { return definition; }
-    List<Unit> coolingUnits() { return cooling.configuration().units().stream()
-            .filter(unit -> unit.type() == CoolingUnitType.SUPPLY || unit.type() == CoolingUnitType.EXHAUST)
-            .map(unit -> new Unit(unit.code(), unit.type())).toList(); }
+    List<Unit> coolingUnits() { return coolingUnits; }
     List<com.cpz.sim.datacenter.cooling.CoolingZoneDefinition> coolingZones() { return cooling.configuration().zones(); }
     boolean coolingEnabled(String code) { return cooling.isEnabled(code); }
     void setCoolingEnabled(String code, boolean enabled) { cooling.setEnabled(code, enabled); }
     long coolingActive(CoolingUnitType type) { return coolingUnits().stream().filter(u -> u.type() == type && cooling.isEnabled(u.code())).count(); }
+    boolean coolingGroupEnabled(CoolingUnitType type) {
+        return coolingUnits.stream().anyMatch(unit -> unit.type() == type && coolingEnabled(unit.code()));
+    }
+    void toggleCoolingGroup(CoolingUnitType type) {
+        setCoolingGroup(type, !coolingGroupEnabled(type));
+    }
     void setCoolingGroup(CoolingUnitType type, boolean enabled) {
         coolingUnits().stream().filter(u -> u.type() == type).forEach(u -> cooling.setEnabled(u.code(), enabled));
     }

@@ -47,6 +47,17 @@ final class RoomMapArtwork {
         return bounds(aspect, LEFT, TOP, RIGHT, BOTTOM);
     }
 
+    // Below the fixed cooling masters and above the map grid.
+    static ControlBounds coolingTabBounds(int width, int height) {
+        return ControlBounds.relative(1595 / CANVAS_WIDTH, 360 / CANVAS_HEIGHT,
+                150 / CANVAS_WIDTH * width / height, 46 / CANVAS_HEIGHT);
+    }
+
+    static float legendTop(int height) {
+        // Upper edge of the horizontal separator in the room artwork.
+        return 1147f / CANVAS_HEIGHT * height;
+    }
+
     void draw(PApplet sketch, RuntimeLayout layout, boolean cooling) {
         var b = layout.resolve(RuntimeLayout.Area.ROOM, sketch.width, sketch.height);
         sketch.pushStyle();
