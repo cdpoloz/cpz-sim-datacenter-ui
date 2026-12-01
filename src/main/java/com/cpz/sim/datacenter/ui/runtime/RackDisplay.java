@@ -15,8 +15,13 @@ final class RackDisplay {
         if (!rack.hasOnlineServers()) return OFFLINE;
         double t = rack.averageOnlineTemperatureCelsius();
         if (!Double.isFinite(t)) return UNAVAILABLE;
+        if (t > range.maxServerTemperatureCelsius()) return COLOR_HOTSPOT_RACK;
+        return thermalColor(t, range);
+    }
+
+    static int thermalColor(double t, TemperatureRange range) {
+        if (!Double.isFinite(t)) return UNAVAILABLE;
         float min = range.minServerTemperatureCelsius(), max = range.maxServerTemperatureCelsius();
-        if (t > max) return COLOR_HOTSPOT_RACK;
         return Colors.lerpColor(COLOR_MIN_TEMPERATURE, COLOR_MAX_TEMPERATURE,
                 max > min ? Math.clamp((float) ((t - min) / (max - min)), 0, 1) : 0);
     }

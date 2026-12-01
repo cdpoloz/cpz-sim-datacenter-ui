@@ -49,6 +49,19 @@ class RuntimeLayoutTest {
         assertEquals(a.height(), b.height(), .001f);
         assertEquals(a.x() / 1920, b.x() / 3000, .00001f);
     }
+    @Test void selectedAisleAlignsWithRoomAndLeavesSpaceOnBothSides() {
+        for (int[] size : new int[][]{{1920, 993}, {1600, 828}, {800, 800}}) {
+            int width = size[0], height = size[1];
+            var layout = new RuntimeLayout(width, height);
+            var room = layout.resolve(RuntimeLayout.Area.ROOM, width, height);
+            var aisle = layout.resolve(RuntimeLayout.Area.SELECTED_AISLE, width, height);
+            var rack = layout.resolve(RuntimeLayout.Area.SELECTED_RACK, width, height);
+            assertEquals(room.y(), aisle.y(), .001f);
+            assertEquals(room.height(), aisle.height(), .001f);
+            assertEquals(layout.spacing(height), aisle.x() - room.x() - room.width(), .001f);
+            assertEquals(layout.spacing(height), rack.x() - aisle.x() - aisle.width(), .001f);
+        }
+    }
     @Test void footerPlaybackTracksClassicAnchorsAndFitsArtwork() throws Exception {
         var toggles = processing.data.JSONObject.parse(java.nio.file.Files.readString(
                 java.nio.file.Path.of("data/config/toggles.json"))).getJSONArray("controls");

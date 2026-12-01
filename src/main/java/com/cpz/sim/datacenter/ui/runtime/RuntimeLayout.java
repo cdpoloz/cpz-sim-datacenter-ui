@@ -31,8 +31,15 @@ public final class RuntimeLayout {
         areas.put(Area.ROOM, RoomMapArtwork.panelBounds(aspect));
         titles.put(Area.ROOM, RoomMapArtwork.bounds(aspect, 137, 173, 1675, 226));
         contents.put(Area.ROOM, RoomMapArtwork.bounds(aspect, 206, 399, 1664, 1076));
-        put(Area.SELECTED_AISLE, left + row * .48f + GAP, mainY, row * .25f, mh, aspect);
         put(Area.SELECTED_RACK, left + row * .73f + 2 * GAP, mainY, row * .27f, mh, aspect);
+        var room = resolve(Area.ROOM, aspect, 1);
+        var rack = resolve(Area.SELECTED_RACK, aspect, 1);
+        float aisleLeft = room.x() + room.width() + GAP;
+        float aisleWidth = rack.x() - GAP - aisleLeft;
+        put(Area.SELECTED_AISLE, aisleLeft, room.y(), aisleWidth, room.height(), aspect);
+        float rackGridTop = SelectedAisleHeader.rackGridTop(room.y(), room.height());
+        contents.put(Area.SELECTED_AISLE, relative(aisleLeft + GAP, rackGridTop,
+                aisleWidth - 2 * GAP, room.y() + room.height() - GAP - rackGridTop, aspect));
         float lh = BODY_BOTTOM - lowerY;
         put(Area.SUMMARY, left, lowerY, row * .32f, lh, aspect);
         put(Area.TRENDS, left + row * .32f + GAP, lowerY, row * .42f, lh, aspect);

@@ -103,15 +103,26 @@ class RuntimeSessionTest {
         click(view, roomBounds.x(), roomBounds.y()); assertEquals(rack, room.selected());
         var selection = new AisleSelection(room); selection.selectRack(rack);
         var target = new com.cpz.sim.datacenter.model.RackLocation("C03", "R01");
-        var aisleBounds = selection.geometry(layout, sketch.width, sketch.height).racks().get(target).resolve(sketch.width, sketch.height);
-        click(view, aisleBounds.x(), aisleBounds.y()); assertEquals(target, room.selected());
-        click(view, roomBounds.x(), roomBounds.y()); assertEquals(rack, room.selected());
+        var perspective = selection.perspective(layout, sketch.width, sketch.height);
+        var right = perspective.racks().stream().filter(face -> face.location().equals(target)).findFirst().orElseThrow();
+        var edge = right.top().a().interpolate(right.top().d(), .5f).interpolate(right.top().center(), .1f);
+        click(view, edge.x(), edge.y());
+        assertEquals(target, room.selected());
+        assertEquals("C03 / R01", ((Label) field(field(view, "rackPanel"), "title")).getText());
+        var floor = perspective.floor().center();
+        click(view, floor.x(), floor.y());
+        assertEquals(target, room.selected());
+        var left = perspective.racks().stream().filter(face -> face.location().equals(rack)).findFirst().orElseThrow();
+        var face = left.side().center();
+        click(view, face.x(), face.y());
+        assertEquals(rack, room.selected());
         sketch.width = 800; sketch.height = 800;
         view.mouseEvent(new MouseEvent(this, 0, MouseEvent.MOVE, 0, 0, 0, 0, 0));
         assertEquals(rack, room.selected());
         var resizedLayout = new RuntimeLayout(800, 800);
         var resizedSelection = new AisleSelection(room); resizedSelection.selectRack(rack);
-        var resized = resizedSelection.geometry(resizedLayout, 800, 800).racks().get(target).resolve(800, 800);
+        var resized = resizedSelection.perspective(resizedLayout, 800, 800).racks().stream()
+                .filter(placement -> placement.location().equals(target)).findFirst().orElseThrow().top().center();
         click(view, resized.x(), resized.y()); assertEquals(target, room.selected());
     }
 
@@ -147,7 +158,9 @@ class RuntimeSessionTest {
 
     private static void assertInitialSelection(RuntimeView view, RoomMap room, String rack) throws Exception {
         assertEquals(new RackLocation("C01", rack), room.selected());
-        assertEquals("HA01  C01", ((Label) field(view, "aisleTitle")).getText());
+        var aisle = (AisleSelection) field(view, "aisle");
+        assertEquals("HA01", aisle.selected().code());
+        assertEquals("C01", aisle.columnName());
         assertEquals("C01 / " + rack, ((Label) field(field(view, "rackPanel"), "title")).getText());
     }
 

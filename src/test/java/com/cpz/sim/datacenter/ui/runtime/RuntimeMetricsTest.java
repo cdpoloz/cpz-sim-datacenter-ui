@@ -92,12 +92,22 @@ class RuntimeMetricsTest {
         click(view,point.x(),point.y()); assertEquals(target,room.selected());
         var modeField=RuntimeView.class.getDeclaredField("aisleMode");modeField.setAccessible(true);
         var mode=(com.cpz.processing.controls.controls.button.Button)modeField.get(view);
-        var metricField=RuntimeView.class.getDeclaredField("aisleMetrics");metricField.setAccessible(true);
-        var label=(com.cpz.processing.controls.controls.label.Label)metricField.get(view);
+        var coolingField = RuntimeView.class.getDeclaredField("aisleCoolingText");
+        coolingField.setAccessible(true);
+        var headerField = RuntimeView.class.getDeclaredField("aisleHeader");
+        headerField.setAccessible(true);
+        var header = (SelectedAisleHeader) headerField.get(view);
+        var operation = header.metrics();
         var before=session.snapshot();var b=mode.getTooltipBounds();click(view,b.centerX(),b.centerY());
-        assertTrue(label.getText().contains("Coverage"));assertTrue(label.getText().contains("SUPPLY "));assertTrue(label.getText().contains("EXHAUST "));
+        var cooling = (String) coolingField.get(view);
+        assertTrue(cooling.contains("Coverage"));
+        assertTrue(cooling.contains("SUPPLY "));
+        assertTrue(cooling.contains("EXHAUST "));
         assertEquals(target,room.selected());assertSame(before,session.snapshot());
-        click(view,b.centerX(),b.centerY());assertTrue(label.getText().contains("Online avg temp"));assertSame(before,session.snapshot());
+        click(view,b.centerX(),b.centerY());
+        assertNull(coolingField.get(view));
+        assertEquals(operation, header.metrics());
+        assertSame(before, session.snapshot());
     }
     private void click(RuntimeView view,float x,float y) {
         for(int action:new int[]{processing.event.MouseEvent.PRESS,processing.event.MouseEvent.RELEASE})
