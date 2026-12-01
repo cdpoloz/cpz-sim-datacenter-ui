@@ -10,12 +10,13 @@ import java.util.List;
 
 /** Projected rack surfaces in back-to-front drawing order and the surrounding artwork. */
 record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> rows, Quad floor,
-                        UnavailableBank unavailableBank) {
-    static final AislePerspective EMPTY = new AislePerspective(List.of(), List.of(), List.of(), null, null);
+                        UnavailableBank unavailableBank, List<Arrow> sideArrows, List<Arrow> floorArrows) {
+    static final AislePerspective EMPTY = new AislePerspective(List.of(), List.of(), List.of(), null, null,
+            List.of(), List.of());
     // Proportions of the rack banks in the CLASSIC aisle artwork.
     private static final float AISLE_WIDTH = .22f;
     private static final float FAR_SCALE = .76f;
-    private static final float BANK_SPAN = .57f;
+    private static final float BANK_SPAN = .78f;
     private static final float ROW_SPAN = .815f;
 
     record Point(float x, float y) {
@@ -52,6 +53,8 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
 
     record UnavailableBank(List<Quad> topBands, Quad side, Quad front) { }
 
+    record Arrow(Point tail, Point tip, float headWidth) { }
+
     private record Bank(float outer, float inner) {
         float fold() { return inner + (outer - inner) * .16f; }
     }
@@ -85,17 +88,18 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
         var columns = new ArrayList<Label>();
         var racks = new ArrayList<Rack>();
         var banks = new ArrayList<Bank>();
+        var sideArrows = new ArrayList<Arrow>();
         var floor = new Quad(point(bounds, aisleLeft, 0, rackHeight), point(bounds, aisleRight, 0, rackHeight),
                 point(bounds, aisleRight, 1, rackHeight), point(bounds, aisleLeft, 1, rackHeight));
 
         for (int i = 0; i < columnCount; i++) {
             var bank = bankAt(firstLane + i, leftLanes, laneWidth);
             banks.add(bank);
-            var anchor = point(bounds, (bank.outer + bank.inner) / 2, 0, -.061f);
+            var anchor = point(bounds, (bank.outer + bank.inner) / 2, 0, -.049f);
             float width = Math.abs(bank.outer - bank.inner) * bounds.width() * BANK_SPAN * FAR_SCALE;
             columns.add(new Label(columnCodes.get(i), anchor, width, bounds.height() * .045f));
         }
-        float gutter = Math.min(bounds.width() * .034f, bounds.height() * .038f);
+        float gutter = Math.min(bounds.width() * .060f, bounds.height() * .065f);
         for (int row = 0; row < rowCount; row++) {
             float depth = (row + .5f) / rowCount;
             var edge = point(bounds, banks.getFirst().outer, depth, 0);
@@ -138,12 +142,40 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
             racks.add(new Rack(model, new Quad(backOuter, backFold, frontFold, frontOuter),
                     new Quad(backFold, backInner, frontInner, frontFold),
                     new Quad(frontOuter, frontFold, frontInner, frontBase)));
+            // Only the two outside gutters are clear when an aisle contains extra banks.
+            if (column == 0 || column == columnCount - 1) {
+                var edge = backOuter.interpolate(frontOuter, .5f);
+                float outward = Math.signum(bank.outer - bank.inner);
+                float depth = (back + front) * .5f;
+                float length = gutter * .70f * (FAR_SCALE + (1 - FAR_SCALE) * depth);
+                var tip = new Point(edge.x + outward * gutter * .13f, edge.y);
+                var tail = new Point(tip.x + outward * length, edge.y);
+                sideArrows.add(new Arrow(tail, tip, Math.min(rowHeight * .48f, length * .45f)));
+            }
         }
         racks.sort(Comparator.comparing(rack -> rack.top.a.y));
         var unavailableBank = columnCount == 1
                 ? projectUnavailableBank(bounds, bankAt(1 - firstLane, leftLanes, laneWidth), rowCount, rackHeight)
                 : null;
-        return new AislePerspective(List.copyOf(racks), List.copyOf(columns), List.copyOf(rows), floor, unavailableBank);
+        return new AislePerspective(List.copyOf(racks), List.copyOf(columns), List.copyOf(rows), floor,
+                unavailableBank, List.copyOf(sideArrows), projectFloorArrows(floor));
+    }
+
+    private static List<Arrow> projectFloorArrows(Quad floor) {
+        int count = 4;
+        var arrows = new ArrayList<Arrow>(count);
+        var far = floor.a.interpolate(floor.b, .5f);
+        var near = floor.d.interpolate(floor.c, .5f);
+        float slotHeight = (near.y - far.y) / count;
+        for (int i = 0; i < count; i++) {
+            float depth = (i + .5f) / count;
+            float floorWidth = floor.b.interpolate(floor.c, depth).x - floor.a.interpolate(floor.d, depth).x;
+            float length = Math.min(floorWidth * .38f, slotHeight * .46f);
+            float halfDepth = length / (2 * (near.y - far.y));
+            arrows.add(new Arrow(far.interpolate(near, depth + halfDepth), far.interpolate(near, depth - halfDepth),
+                    length * .66f));
+        }
+        return List.copyOf(arrows);
     }
 
     private static Bank bankAt(int lane, int leftLanes, float laneWidth) {
@@ -181,7 +213,7 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
 
     private static Point point(ResolvedBounds bounds, float across, float depth, float heightOffset) {
         float scale = FAR_SCALE + (1 - FAR_SCALE) * depth;
-        return new Point(bounds.x() + bounds.width() * (.51f + across * scale * BANK_SPAN),
-                bounds.y() + bounds.height() * (.085f + depth * ROW_SPAN + heightOffset * scale));
+        return new Point(bounds.x() + bounds.width() * (.50f + across * scale * BANK_SPAN),
+                bounds.y() + bounds.height() * (.060f + depth * ROW_SPAN + heightOffset * scale));
     }
 }

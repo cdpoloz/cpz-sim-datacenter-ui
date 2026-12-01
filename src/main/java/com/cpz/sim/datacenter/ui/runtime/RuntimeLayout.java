@@ -12,9 +12,14 @@ public final class RuntimeLayout {
     // CLASSIC's room inset leaves clearance inside the outer frame (x ≈ 87 and 3754).
     private static final float BODY_INSET = 108f / 3840;
     private static final float BODY_BOTTOM = .900f;
+    // Separator and main-body bottom measured from the CLASSIC selected-aisle frame.
+    private static final float AISLE_STRIP_START = .729f;
+    private static final float AISLE_BODY_BOTTOM = .907f;
     private final Map<Area, ControlBounds> areas = new EnumMap<>(Area.class);
     private final Map<Area, ControlBounds> titles = new EnumMap<>(Area.class);
     private final Map<Area, ControlBounds> contents = new EnumMap<>(Area.class);
+
+    record AisleOperation(ResolvedBounds perspective, ResolvedBounds strip, ResolvedBounds footer) { }
 
     public RuntimeLayout(float width, float height) {
         float aspect = width / height;
@@ -76,6 +81,21 @@ public final class RuntimeLayout {
     public ControlBounds bounds(Area area) { return areas.get(area); }
     public ControlBounds titleBounds(Area area) { return titles.get(area); }
     public ControlBounds contentBounds(Area area) { return contents.get(area); }
+
+    AisleOperation aisleOperation(float width, float height) {
+        var panel = resolve(Area.SELECTED_AISLE, width, height);
+        float divider = panel.x() + panel.width() * AISLE_STRIP_START;
+        float top = SelectedAisleHeader.rackGridTop(panel.y(), panel.height());
+        float footerTop = panel.y() + panel.height() * AISLE_BODY_BOTTOM;
+        float bodyHeight = footerTop - top;
+        float inset = panel.width() * .035f;
+        return new AisleOperation(
+                new ResolvedBounds(panel.x() + inset, top, divider - panel.x() - 2 * inset, bodyHeight),
+                new ResolvedBounds(divider, top, panel.x() + panel.width() - divider, bodyHeight),
+                new ResolvedBounds(panel.x() + inset, footerTop, panel.width() - 2 * inset,
+                        panel.height() * (1 - AISLE_BODY_BOTTOM)));
+    }
+
     public ControlBounds alertTriggerBounds(float width, float height) {
         var heading = titleBounds(Area.ALERTS).resolve(width, height);
         float buttonWidth = Math.min(.132f * height, heading.width() * .5f);

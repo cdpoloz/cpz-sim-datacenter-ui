@@ -29,7 +29,7 @@ final class AisleSelection {
     AislePerspective perspective(RuntimeLayout layout, int width, int height) {
         var aisle = selected();
         if (aisle == null) return AislePerspective.EMPTY;
-        var bounds = layout.contentBounds(RuntimeLayout.Area.SELECTED_AISLE).resolve(width, height);
+        var bounds = layout.aisleOperation(width, height).perspective();
         return AislePerspective.project(room, aisle.columns(), bounds);
     }
     void change(int direction) {

@@ -17,6 +17,9 @@ final class SelectedAisleRacks {
     private static final int EDGE = 0xff55748e;
     private static final int SELECTED = 0xff8ddcff;
     private static final int MAXIMUM = 0xffffe477;
+    private static final int SIDE_AIR = 0xff5cb4c6;
+    private static final int FLOOR_AIR = 0xfff1e9e3;
+    private static final int ARROW_STROKE = 0x80061d2a;
 
     private final PApplet sketch;
     private final PFont font;
@@ -71,15 +74,19 @@ final class SelectedAisleRacks {
             draw(rack.front());
             drawRackLabels(rack, location.equals(maximum), scale);
         }
-        geometry.columns().forEach(label -> drawLabel(label, COLOR_BLUE_LABEL, 14 * scale));
-        sketch.stroke(0xff3d6377);
+        sketch.noStroke();
+        sketch.fill(SIDE_AIR);
+        geometry.sideArrows().forEach(this::drawArrow);
+        sketch.fill(FLOOR_AIR);
+        //sketch.stroke(RACK_BASE);
+        sketch.stroke(ARROW_STROKE);
         sketch.strokeWeight(scale);
+        geometry.floorArrows().forEach(this::drawArrow);
+        sketch.noStroke();
+        geometry.columns().forEach(label -> drawLabel(label, COLOR_BLUE_LABEL, 14 * scale));
         for (var label : geometry.rows()) {
             var edge = label.rackEdge();
             var anchor = label.textAnchor();
-            var start = anchor.interpolate(edge, .35f);
-            var end = anchor.interpolate(edge, .85f);
-            sketch.line(start.x(), start.y(), end.x(), end.y());
             sketch.textAlign(anchor.x() < edge.x() ? PApplet.RIGHT : PApplet.LEFT, PApplet.CENTER);
             drawLabel(label.text(), anchor, label.width(), label.height(), COLOR_WHITE_LABEL, 13 * scale);
         }
@@ -91,6 +98,28 @@ final class SelectedAisleRacks {
             draw(selectedRack.top());
         }
         sketch.popStyle();
+    }
+
+    private void drawArrow(AislePerspective.Arrow arrow) {
+        var tail = arrow.tail();
+        var tip = arrow.tip();
+        var shoulder = tail.interpolate(tip, .62f);
+        float dx = tip.x() - tail.x();
+        float dy = tip.y() - tail.y();
+        float halfWidthPerUnit = arrow.headWidth() / (2 * PApplet.mag(dx, dy));
+        float headX = -dy * halfWidthPerUnit;
+        float headY = dx * halfWidthPerUnit;
+        float shaftX = headX * .36f;
+        float shaftY = headY * .36f;
+        sketch.beginShape();
+        sketch.vertex(tail.x() + shaftX, tail.y() + shaftY);
+        sketch.vertex(shoulder.x() + shaftX, shoulder.y() + shaftY);
+        sketch.vertex(shoulder.x() + headX, shoulder.y() + headY);
+        sketch.vertex(tip.x(), tip.y());
+        sketch.vertex(shoulder.x() - headX, shoulder.y() - headY);
+        sketch.vertex(shoulder.x() - shaftX, shoulder.y() - shaftY);
+        sketch.vertex(tail.x() - shaftX, tail.y() - shaftY);
+        sketch.endShape(PApplet.CLOSE);
     }
 
     private void drawUnavailableBank() {

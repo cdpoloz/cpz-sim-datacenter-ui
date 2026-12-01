@@ -14,7 +14,9 @@ final class RuntimeMetrics {
         var matching = zones.stream().filter(z -> z.serverLocations().stream().anyMatch(s -> columns.contains(s.column()))).toList();
         var codes = matching.stream().map(CoolingZoneDefinition::code).distinct().sorted().toList();
         boolean shared = matching.stream().anyMatch(z -> z.serverLocations().stream().anyMatch(s -> !columns.contains(s.column())));
-        return new AisleCooling(codes, shared, codes.isEmpty() ? Optional.empty() : snapshot.map(s -> s.aggregateZones(aisle.code(), codes)));
+        var group = snapshot.filter(s -> !codes.isEmpty() && codes.stream().allMatch(code -> s.findZone(code).isPresent()))
+                .map(s -> s.aggregateZones(aisle.code(), codes));
+        return new AisleCooling(codes, shared, group);
     }
     static String aisleText(AisleCooling data) {
         if (data.group().isEmpty()) return "No cooling zones or snapshot\nSUPPLY/EXHAUST: -- m³/s\nGrouped airflow unavailable";
