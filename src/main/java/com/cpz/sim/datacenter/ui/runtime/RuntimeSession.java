@@ -26,6 +26,8 @@ public final class RuntimeSession {
     private DatacenterSimulationStepSnapshot snapshot;
     private final TemperatureRange range;
     private final String temperatureFormat;
+    private final String percentageFormat;
+    private final String airflowFormat;
     private final Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles;
     private final DatacenterDefinition definition;
     private final CoolingSystem cooling;
@@ -38,6 +40,8 @@ public final class RuntimeSession {
     public RuntimeSession(DatacenterDefinition definition, Properties props) {
         this.definition = definition;
         temperatureFormat = Objects.requireNonNull(props.getProperty("number.format.temperature"), "number.format.temperature");
+        percentageFormat = props.getProperty("number.format.percentage", "%.0f%%");
+        airflowFormat = props.getProperty("number.format.airflow", "%.1f / %.1f m³/s");
         var dc = new DatacenterFactory().create(definition);
         serverRoles = dc.getServers().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
                 com.cpz.sim.datacenter.model.Server::getLocation, com.cpz.sim.datacenter.model.Server::getRole));
@@ -84,6 +88,8 @@ public final class RuntimeSession {
     List<DatacenterSimulationStepSnapshot> recentHistory(int count) { return recorder.history().latest(count); }
     public TemperatureRange range() { return range; }
     public String formatTemperature(double value) { return String.format(Locale.ROOT, temperatureFormat, value); }
+    String formatPercentage(double fraction) { return String.format(Locale.ROOT, percentageFormat, fraction * 100); }
+    String formatAirflow(double supply, double exhaust) { return String.format(Locale.ROOT, airflowFormat, supply, exhaust); }
     Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles() { return serverRoles; }
     DatacenterDefinition definition() { return definition; }
     List<Unit> coolingUnits() { return coolingUnits; }

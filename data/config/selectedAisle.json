@@ -1,0 +1,10 @@
+{
+  "airflowArrowDirectionByAisle": {
+    "HA01": "TOP",
+    "HA02": "TOP",
+    "HA03": "TOP",
+    "HA04": "TOP",
+    "HA05": "TOP"
+  }
+}
+

@@ -125,8 +125,8 @@ In **Pasillo seleccionado**, use ‹/› to navigate the aisles declared by the
 active layout. Selecting a rack in either view synchronizes the other; choosing
 an unrelated aisle clears the rack selection. The panel reports average online
 server temperature and IT utilization, plus the maximum among all installed
-servers (including offline servers) and its column/rack/slot. An asterisk marks
-that server's rack independently of the selected border.
+servers (including offline servers) and its column/rack/slot. A translucent
+thermal highlight marks that server's rack independently of the selected border.
 
 The selected-rack panel shows each configured slot in backend order, including
 empty slots, with server temperature, utilization, watts, health and role. `U`
@@ -146,8 +146,8 @@ slot table. Current ON/OFF and electrical power update immediately. Air
 temperature and extracted heat describe the last simulation tick, so changes
 made while paused take effect in the next step.
 
-The selected-aisle **Refrigeración/Operación** button switches its metrics
-without changing selection. Cooling coverage, air ΔT and recirculation come
+The selected-aisle panel displays cooling metrics alongside the rack view.
+Cooling coverage, air ΔT and recirculation come
 from the backend's whole-zone aggregate for the last tick; a shared zone is
 included in full. SUPPLY and EXHAUST show the backend's grouped airflow assigned
 to those zones in m³/s, not nominal unit airflow. Shared zones contribute in

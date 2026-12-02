@@ -17,7 +17,6 @@ import com.cpz.sim.datacenter.cooling.CoolingUnitType;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.sim.datacenter.model.ServerRole;
 import com.cpz.sim.datacenter.ui.ui.HealthPresentation;
-import com.cpz.utils.color.Colors;
 import processing.core.PApplet;
 import processing.core.PFont;
 
@@ -180,11 +179,7 @@ final class RoomMapPanel {
     }
 
     private int thermalColor(double temperature) {
-        if (!Double.isFinite(temperature)) return RackDisplay.UNAVAILABLE;
-        var range = session.range();
-        float min = range.minServerTemperatureCelsius(), max = range.maxServerTemperatureCelsius();
-        return Colors.lerpColor(COLOR_MIN_TEMPERATURE, COLOR_MAX_TEMPERATURE,
-                max > min ? Math.clamp((float) ((temperature - min) / (max - min)), 0, 1) : 0);
+        return RackDisplay.thermalColor(temperature, session.range());
     }
 
     void pointer(PointerEvent event) {

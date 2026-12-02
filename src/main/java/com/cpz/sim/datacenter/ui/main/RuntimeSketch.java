@@ -33,7 +33,6 @@ public final class RuntimeSketch extends PApplet {
 
     @Override public void setup() {
         surface.setTitle(PROPS.getProperty("window.title") + " | Runtime");
-        surface.setResizable(true);
         frameRate(Integer.parseInt(PROPS.getProperty("sketch.fps")));
         var font = createFont("data/font/JetBrainsMono.ttf", height * .021f, true);
         textFont(font);

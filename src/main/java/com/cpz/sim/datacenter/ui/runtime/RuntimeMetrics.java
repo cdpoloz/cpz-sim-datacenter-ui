@@ -7,22 +7,15 @@ import java.util.*;
 
 /** Selects backend groups and formats values; no physical aggregation occurs here. */
 final class RuntimeMetrics {
-    record AisleCooling(List<String> zones, boolean shared, Optional<CoolingZoneGroupSnapshot> group) { }
+    record AisleCooling(List<String> zones, Optional<CoolingZoneGroupSnapshot> group) { }
     static AisleCooling aisle(HotAisleDefinition aisle, List<CoolingZoneDefinition> zones, Optional<CoolingSnapshot> snapshot) {
-        if (aisle == null) return new AisleCooling(List.of(), false, Optional.empty());
+        if (aisle == null) return new AisleCooling(List.of(), Optional.empty());
         var columns = Set.copyOf(aisle.columns());
         var matching = zones.stream().filter(z -> z.serverLocations().stream().anyMatch(s -> columns.contains(s.column()))).toList();
         var codes = matching.stream().map(CoolingZoneDefinition::code).distinct().sorted().toList();
-        boolean shared = matching.stream().anyMatch(z -> z.serverLocations().stream().anyMatch(s -> !columns.contains(s.column())));
-        return new AisleCooling(codes, shared, codes.isEmpty() ? Optional.empty() : snapshot.map(s -> s.aggregateZones(aisle.code(), codes)));
-    }
-    static String aisleText(AisleCooling data) {
-        if (data.group().isEmpty()) return "No cooling zones or snapshot\nSUPPLY/EXHAUST: -- m³/s\nGrouped airflow unavailable";
-        var group = data.group().orElseThrow();
-        return "Coverage " + percent(group.thermalCoverage()) + "  ΔT " + number(group.airTemperatureRiseCelsius(), "%.1f°C") + " (tick)"
-                + "\nRecirculation " + percent(group.averageRecirculationFraction()) + (data.shared() ? " · shared zone" : "")
-                + "\nSUPPLY " + number(group.supplyAirflowCubicMetersPerSecond(), "%.2f")
-                + " / EXHAUST " + number(group.exhaustAirflowCubicMetersPerSecond(), "%.2f") + " m³/s";
+        var group = snapshot.filter(s -> !codes.isEmpty() && codes.stream().allMatch(code -> s.findZone(code).isPresent()))
+                .map(s -> s.aggregateZones(aisle.code(), codes));
+        return new AisleCooling(codes, group);
     }
     record Summary(String left, String right) { }
     static Summary summary(DatacenterOperationalSnapshot s) {
