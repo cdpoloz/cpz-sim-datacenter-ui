@@ -1,5 +1,7 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
+import com.cpz.processing.controls.controls.button.Button;
+import com.cpz.processing.controls.controls.config.ControlConfigLoader;
 import com.cpz.processing.controls.controls.label.Label;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
 import com.cpz.sim.datacenter.model.RackLocation;
@@ -124,6 +126,39 @@ class RuntimeSessionTest {
         var resized = resizedSelection.perspective(resizedLayout, 800, 800).racks().stream()
                 .filter(placement -> placement.location().equals(target)).findFirst().orElseThrow().top().center();
         click(view, resized.x(), resized.y()); assertEquals(target, room.selected());
+    }
+
+    @Test void overlappingAisleNavigationButtonsConsumeOnePress() throws Exception {
+        var definition = RoomMap.loadDefinition();
+        var room = new RoomMap(definition.layout());
+        var sketch = new RuntimeTestApplet(800, 800);
+        var props = properties();
+        var controls = new ControlConfigLoader(sketch).load("data/config/buttonsAisleNavigation.json");
+        var previous = ((Button) controls.get("btnPreviousAisle")).getTooltipBounds();
+        var next = ((Button) controls.get("btnNextAisle")).getTooltipBounds();
+        float shift = 9f / 1011 * sketch.height;
+        float overlapX = (previous.centerX() + next.centerX()) / 2;
+        assertTrue(overlapX < previous.centerX() + previous.width() / 2);
+        assertTrue(overlapX > next.centerX() - next.width() / 2);
+
+        try (var view = new RuntimeView(sketch, new RuntimeLayout(sketch.width, sketch.height), null, room,
+                new RuntimeSession(definition, props), new RuntimeClock(props, () -> 0))) {
+            var aisle = (AisleSelection) field(view, "aisle");
+            click(view, next.centerX() - shift, next.centerY());
+            assertEquals("C02–C03", aisle.columnName());
+            click(view, overlapX - shift, next.centerY());
+            assertEquals("C04–C05", aisle.columnName());
+            click(view, previous.centerX() - shift, previous.centerY());
+            assertEquals("C02–C03", aisle.columnName());
+
+            sketch.width = 1920;
+            sketch.height = 1011;
+            var resizedNext = ((Button) controls.get("btnNextAisle")).getTooltipBounds();
+            click(view, resizedNext.centerX(), resizedNext.centerY());
+            assertEquals("C02–C03", aisle.columnName());
+            click(view, resizedNext.centerX() - 9, resizedNext.centerY());
+            assertEquals("C04–C05", aisle.columnName());
+        }
     }
 
     @Test void viewStartsWithTheFirstRackInMapOrderWhenThePreferredRackIsMissing() throws Exception {

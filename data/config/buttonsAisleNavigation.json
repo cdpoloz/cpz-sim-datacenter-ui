@@ -1,0 +1,64 @@
+{
+  "controls": [
+    {
+      "type": "button",
+      "code": "btnPreviousAisle",
+      "text": "",
+      "bounds": {
+        "mode": "relative",
+        "x": 0.62251640625,
+        "y": 0.09844612286,
+        "width": 0.0153303121853,
+        "height": 0.0154405840886
+      },
+      "enabled": true,
+      "visible": true,
+      "style": {
+        "baseColor": "#ff5cb4c6",
+        "textColor": "#002df9f7",
+        "strokeColor": "#002df9f7",
+        "strokeWeight": 0.0,
+        "strokeWeightHover": 2.0,
+        "cornerRadius": 10.0,
+        "disabledAlpha": 90,
+        "hoverBlendWithWhite": 0.35,
+        "pressedBlendWithBlack": 0.25,
+        "textSize": 12.0,
+        "renderer": {
+          "type": "svg",
+          "path": "data/img/btn/btnPreviousAisle.svg"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "code": "btnNextAisle",
+      "text": "",
+      "bounds": {
+        "mode": "relative",
+        "x": 0.635537239583,
+        "y": 0.09844612286,
+        "width": 0.0153303121853,
+        "height": 0.0154405840886
+      },
+      "enabled": true,
+      "visible": true,
+      "style": {
+        "baseColor": "#ff5cb4c6",
+        "textColor": "#002df9f7",
+        "strokeColor": "#002df9f7",
+        "strokeWeight": 0.0,
+        "strokeWeightHover": 2.0,
+        "cornerRadius": 10.0,
+        "disabledAlpha": 90,
+        "hoverBlendWithWhite": 0.35,
+        "pressedBlendWithBlack": 0.25,
+        "textSize": 12.0,
+        "renderer": {
+          "type": "svg",
+          "path": "data/img/btn/btnNextAisle.svg"
+        }
+      }
+    }
+  ]
+}

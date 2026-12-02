@@ -1,9 +1,7 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
-import com.cpz.processing.controls.controls.geometry.ControlBounds;
 import com.cpz.processing.controls.controls.geometry.ResolvedBounds;
 import com.cpz.sim.datacenter.snapshot.ServerGroupOperationalSnapshot;
-import com.cpz.utils.color.Colors;
 import processing.core.PApplet;
 import processing.core.PFont;
 import processing.core.PImage;
@@ -12,7 +10,7 @@ import java.util.Arrays;
 
 import static com.cpz.sim.datacenter.ui.util.Constants.*;
 
-/** CLASSIC panel artwork with operational or cooling data from the runtime snapshot. */
+/** CLASSIC panel artwork with operational data from the runtime snapshot. */
 final class SelectedAisleHeader {
     // Positions refer to the 3840 × 1986 CLASSIC PNG before cropping.
     private static final int LEFT = 1722, TOP = 154, RIGHT = 2671, BOTTOM = 1249;
@@ -21,7 +19,7 @@ final class SelectedAisleHeader {
 
     private final PApplet sketch;
     private final PFont font;
-    private final PImage operationArtwork, coolingArtwork;
+    private final PImage artwork;
     private AisleMetrics metrics;
     private int averageColor, maximumColor;
 
@@ -29,13 +27,10 @@ final class SelectedAisleHeader {
         this.sketch = sketch;
         this.font = font;
         var source = sketch.loadImage("data/img/ui_backgroundSelectedAisle.png");
-        operationArtwork = source.get(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
+        artwork = source.get(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
         // Clear the perspective, side profile and thermal footer inside the CLASSIC frame.
-        clear(operationArtwork, 1748, METRICS_BOTTOM, 2646, 1218);
-        clear(operationArtwork, 2040, 1218, 2350, 1234);
-        coolingArtwork = operationArtwork.get();
-        // Cooling uses the full row width for the grouped airflow text.
-        clear(coolingArtwork, 2039, 260, 2349, 334);
+        clear(artwork, 1748, METRICS_BOTTOM, 2646, 1218);
+        clear(artwork, 2040, 1218, 2350, 1234);
     }
 
     private static void clear(PImage artwork, int left, int top, int right, int bottom) {
@@ -52,20 +47,6 @@ final class SelectedAisleHeader {
         return top + height * (376 - TOP) / (BOTTOM - TOP);
     }
 
-    static ControlBounds navigationBounds(ResolvedBounds panel, int index, int width, int height) {
-        return buttonBounds(panel, 2413 + 45 * index, 38, width, height);
-    }
-
-    static ControlBounds modeBounds(ResolvedBounds panel, int width, int height) {
-        return buttonBounds(panel, 2319, 128, width, height);
-    }
-
-    private static ControlBounds buttonBounds(ResolvedBounds panel, int center, int buttonWidth, int width, int height) {
-        return ControlBounds.relative(x(panel, center) / width, y(panel, 195) / height,
-                panel.width() * buttonWidth / (RIGHT - LEFT) / height,
-                panel.height() * 38 / (BOTTOM - TOP) / height);
-    }
-
     void refresh(ServerGroupOperationalSnapshot group, RuntimeSession session) {
         metrics = AisleMetrics.from(group, session::formatTemperature);
         averageColor = temperatureColor(group == null ? Double.NaN : group.averageOnlineTemperatureCelsius(), session);
@@ -73,42 +54,33 @@ final class SelectedAisleHeader {
     }
 
     private static int temperatureColor(double temperature, RuntimeSession session) {
-        if (!Double.isFinite(temperature)) return COLOR_WHITE_LABEL;
-        var range = session.range();
-        float min = range.minServerTemperatureCelsius(), max = range.maxServerTemperatureCelsius();
-        return Colors.lerpColor(COLOR_MIN_TEMPERATURE, COLOR_MAX_TEMPERATURE,
-                max > min ? Math.clamp((float) ((temperature - min) / (max - min)), 0, 1) : 0);
+        return Double.isFinite(temperature) ? RackDisplay.thermalColor(temperature, session.range()) : COLOR_WHITE_LABEL;
+    }
+
+    int maximumColor() {
+        return maximumColor;
     }
 
     AisleMetrics metrics() {
         return metrics;
     }
 
-    void draw(ResolvedBounds panel, String columns, String selectionStatus, String coolingText) {
+    void draw(ResolvedBounds panel, String columns, String selectionStatus) {
         sketch.pushStyle();
         sketch.imageMode(PApplet.CORNER);
         sketch.noTint();
-        sketch.image(coolingText == null ? operationArtwork : coolingArtwork,
-                panel.x(), panel.y(), panel.width(), panel.height());
+        sketch.image(artwork, panel.x(), panel.y(), panel.width(), panel.height());
         sketch.textFont(font);
         sketch.textAlign(PApplet.LEFT, PApplet.CENTER);
         text(panel, "SELECTED AISLE", 1798, 195, 28, 455, COLOR_WHITE_LABEL);
         sketch.textAlign(PApplet.CENTER, PApplet.CENTER);
         text(panel, columns, BADGE_CENTER, 195, 26, 132, COLOR_BLUE_LABEL);
-        if (coolingText != null) {
-            int lineY = 262;
-            for (String line : coolingText.split("\n")) {
-                text(panel, line, 2196, lineY, 24, 850, COLOR_WHITE_LABEL);
-                lineY += 34;
-            }
-        } else {
-            drawMetric(panel, "AVG SERVER TEMP", metrics.average(), 1899, averageColor);
-            drawMetric(panel, "MAX SERVER TEMP", metrics.maximum(), 2196, maximumColor);
-            drawMetric(panel, "IT LOAD", metrics.load(), 2493, COLOR_BLUE_LABEL);
-            text(panel, selectionStatus.isEmpty() ? metrics.status() : selectionStatus,
-                    1899, 334, 19, 278, COLOR_WHITE_LABEL);
-            text(panel, metrics.locationText(), 2196, 334, 19, 278, COLOR_WHITE_LABEL);
-        }
+        drawMetric(panel, "AVG SERVER TEMP", metrics.average(), 1899, averageColor);
+        drawMetric(panel, "MAX SERVER TEMP", metrics.maximum(), 2196, maximumColor);
+        drawMetric(panel, "IT LOAD", metrics.load(), 2493, COLOR_BLUE_LABEL);
+        text(panel, selectionStatus.isEmpty() ? metrics.status() : selectionStatus,
+                1899, 334, 19, 278, COLOR_WHITE_LABEL);
+        text(panel, metrics.locationText(), 2196, 334, 19, 278, COLOR_WHITE_LABEL);
         sketch.popStyle();
     }
 

@@ -4,7 +4,6 @@ import com.cpz.processing.controls.core.input.PointerEvent;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.sim.datacenter.snapshot.DatacenterOperationalSnapshot;
 import com.cpz.sim.datacenter.ui.simulation.TemperatureRange;
-import com.cpz.utils.color.Colors;
 import processing.core.PApplet;
 import processing.core.PFont;
 
@@ -13,10 +12,13 @@ import static com.cpz.sim.datacenter.ui.util.Constants.COLOR_WHITE_LABEL;
 
 /** Draws and handles pointer input for the operation view's projected racks. */
 final class SelectedAisleRacks {
-    private static final int RACK_BASE = 0xff061d2a;
+    // Solid samples from the CLASSIC selected-aisle artwork.
+    private static final int RACK_TOP = 0xff01243b;
+    private static final int RACK_SIDE = 0xff172540;
+    private static final int RACK_FRONT = 0xff010e17;
     private static final int EDGE = 0xff55748e;
     private static final int SELECTED = 0xff8ddcff;
-    private static final int MAXIMUM = 0xffffe477;
+    private static final int MAXIMUM_ALPHA = 0x33000000; // 20%, as in the CLASSIC masks.
     private static final int SIDE_AIR = 0xff5cb4c6;
     private static final int FLOOR_AIR = 0xfff1e9e3;
     private static final int ARROW_STROKE = 0x80061d2a;
@@ -36,7 +38,7 @@ final class SelectedAisleRacks {
         resetPointer();
     }
 
-    void resetPointer() {
+    private void resetPointer() {
         hovered = null;
         pressed = null;
     }
@@ -51,7 +53,7 @@ final class SelectedAisleRacks {
     }
 
     void draw(DatacenterOperationalSnapshot snapshot, TemperatureRange range, RackLocation selected,
-              RackLocation maximum) {
+              RackLocation maximum, int maximumColor) {
         if (geometry.floor() == null) return;
         float scale = sketch.height / 1014f;
         sketch.pushStyle();
@@ -60,25 +62,23 @@ final class SelectedAisleRacks {
         drawUnavailableBank();
         sketch.textFont(font);
         sketch.textAlign(PApplet.CENTER, PApplet.CENTER);
+        int maximumFill = MAXIMUM_ALPHA | (maximumColor & 0x00ffffff);
         AislePerspective.Rack selectedRack = null;
         for (var rack : geometry.racks()) {
             var location = rack.location();
             if (location.equals(selected)) selectedRack = rack;
-            int color = RackDisplay.color(snapshot.racks().get(location), range);
-            sketch.stroke(location.equals(hovered) ? COLOR_BLUE_LABEL : EDGE);
-            sketch.fill(Colors.lerpColor(RACK_BASE, color, .76f));
-            draw(rack.top());
-            sketch.fill(Colors.lerpColor(RACK_BASE, color, .40f));
-            draw(rack.side());
-            sketch.fill(Colors.lerpColor(RACK_BASE, color, .49f));
-            draw(rack.front());
-            drawRackLabels(rack, location.equals(maximum), scale);
+            int edge = location.equals(hovered) ? COLOR_BLUE_LABEL : EDGE;
+            int highlight = location.equals(maximum) ? maximumFill : 0;
+            sketch.stroke(edge);
+            drawRackFace(rack.top(), RACK_TOP, highlight, edge);
+            drawRackFace(rack.side(), RACK_SIDE, highlight, edge);
+            drawRackFace(rack.front(), RACK_FRONT, rack.bankEnd() ? highlight : 0, edge);
+            drawRackLabel(rack, scale);
         }
         sketch.noStroke();
         sketch.fill(SIDE_AIR);
         geometry.sideArrows().forEach(this::drawArrow);
         sketch.fill(FLOOR_AIR);
-        //sketch.stroke(RACK_BASE);
         sketch.stroke(ARROW_STROKE);
         sketch.strokeWeight(scale);
         geometry.floorArrows().forEach(this::drawArrow);
@@ -98,6 +98,16 @@ final class SelectedAisleRacks {
             draw(selectedRack.top());
         }
         sketch.popStyle();
+    }
+
+    private void drawRackFace(AislePerspective.Quad face, int base, int highlight, int edge) {
+        sketch.fill(base);
+        draw(face);
+        if (highlight == 0) return;
+        sketch.noStroke();
+        sketch.fill(highlight);
+        draw(face);
+        sketch.stroke(edge);
     }
 
     private void drawArrow(AislePerspective.Arrow arrow) {
@@ -156,23 +166,16 @@ final class SelectedAisleRacks {
         draw(floor);
     }
 
-    private void drawRackLabels(AislePerspective.Rack rack, boolean maximum, float scale) {
+    private void drawRackLabel(AislePerspective.Rack rack, float scale) {
         String code = rack.location().rackCode().value();
-        boolean showCode = !code.equals(rack.model().row());
+        if (code.equals(rack.model().row())) return;
         var top = rack.top();
         var outer = top.a().interpolate(top.d(), .5f);
         var inner = top.b().interpolate(top.c(), .5f);
         float width = Math.abs(inner.x() - outer.x());
         float height = top.d().y() - top.a().y();
-        if (showCode) {
-            var center = outer.interpolate(inner, maximum ? .36f : .5f);
-            drawLabel(new AislePerspective.Label(code, center, width * (maximum ? .65f : .9f), height),
-                    COLOR_WHITE_LABEL, 11 * scale);
-        }
-        if (maximum) {
-            var center = outer.interpolate(inner, showCode ? .82f : .5f);
-            drawLabel(new AislePerspective.Label("*", center, width * .30f, height), MAXIMUM, 17 * scale);
-        }
+        drawLabel(new AislePerspective.Label(code, outer.interpolate(inner, .5f), width * .9f, height),
+                COLOR_WHITE_LABEL, 11 * scale);
     }
 
     private void drawLabel(AislePerspective.Label label, int color, float maxSize) {

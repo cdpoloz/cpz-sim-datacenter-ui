@@ -2,6 +2,7 @@ package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.processing.controls.controls.geometry.ResolvedBounds;
 import com.cpz.sim.datacenter.model.RackLocation;
+import com.cpz.sim.datacenter.ui.runtime.SelectedAisleConfig.ArrowDirection;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,7 +44,7 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
         }
     }
 
-    record Rack(RoomMap.Rack model, Quad top, Quad side, Quad front) {
+    record Rack(RoomMap.Rack model, Quad top, Quad side, Quad front, boolean bankEnd) {
         RackLocation location() { return model.location(); }
     }
 
@@ -69,6 +70,11 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
     }
 
     static AislePerspective project(RoomMap room, List<String> columnCodes, ResolvedBounds bounds) {
+        return project(room, columnCodes, bounds, ArrowDirection.TOP);
+    }
+
+    static AislePerspective project(RoomMap room, List<String> columnCodes, ResolvedBounds bounds,
+                                    ArrowDirection direction) {
         if (columnCodes.isEmpty() || bounds.width() <= 0 || bounds.height() <= 0) return EMPTY;
         // Use the room's row positions even when neither side has a rack at a given position.
         var rowCodes = room.racks().stream().map(RoomMap.Rack::row).distinct().sorted().toList();
@@ -133,15 +139,15 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
             var frontInner = point(bounds, bank.inner, front, rackHeight);
             var frontBase = point(bounds, bank.outer, front, rackHeight);
             String code = model.location().column();
-            if ((code.equals(visibleColumns.getFirst()) || code.equals(visibleColumns.getLast()))
-                    && model.row().equals(nearestRows.get(code))) {
+            boolean bankEnd = model.row().equals(nearestRows.get(code));
+            if (bankEnd && (code.equals(visibleColumns.getFirst()) || code.equals(visibleColumns.getLast()))) {
                 // Inset the lower outer corner along the front base. The other three vertices
                 // stay shared with the top and the aisle-facing side.
                 frontBase = insetFrontBase(frontOuter, frontBase, frontInner);
             }
             racks.add(new Rack(model, new Quad(backOuter, backFold, frontFold, frontOuter),
                     new Quad(backFold, backInner, frontInner, frontFold),
-                    new Quad(frontOuter, frontFold, frontInner, frontBase)));
+                    new Quad(frontOuter, frontFold, frontInner, frontBase), bankEnd));
             // Only the two outside gutters are clear when an aisle contains extra banks.
             if (column == 0 || column == columnCount - 1) {
                 var edge = backOuter.interpolate(frontOuter, .5f);
@@ -158,10 +164,10 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
                 ? projectUnavailableBank(bounds, bankAt(1 - firstLane, leftLanes, laneWidth), rowCount, rackHeight)
                 : null;
         return new AislePerspective(List.copyOf(racks), List.copyOf(columns), List.copyOf(rows), floor,
-                unavailableBank, List.copyOf(sideArrows), projectFloorArrows(floor));
+                unavailableBank, List.copyOf(sideArrows), projectFloorArrows(floor, direction));
     }
 
-    private static List<Arrow> projectFloorArrows(Quad floor) {
+    private static List<Arrow> projectFloorArrows(Quad floor, ArrowDirection direction) {
         int count = 4;
         var arrows = new ArrayList<Arrow>(count);
         var far = floor.a.interpolate(floor.b, .5f);
@@ -172,8 +178,11 @@ record AislePerspective(List<Rack> racks, List<Label> columns, List<RowLabel> ro
             float floorWidth = floor.b.interpolate(floor.c, depth).x - floor.a.interpolate(floor.d, depth).x;
             float length = Math.min(floorWidth * .38f, slotHeight * .46f);
             float halfDepth = length / (2 * (near.y - far.y));
-            arrows.add(new Arrow(far.interpolate(near, depth + halfDepth), far.interpolate(near, depth - halfDepth),
-                    length * .66f));
+            var upper = far.interpolate(near, depth - halfDepth);
+            var lower = far.interpolate(near, depth + halfDepth);
+            // Depth runs from the upper end (0) to the lower end (1) of the aisle.
+            boolean pointsDown = direction == ArrowDirection.BOTTOM || (direction == ArrowDirection.BOTH && depth > .5f);
+            arrows.add(pointsDown ? new Arrow(upper, lower, length * .66f) : new Arrow(lower, upper, length * .66f));
         }
         return List.copyOf(arrows);
     }

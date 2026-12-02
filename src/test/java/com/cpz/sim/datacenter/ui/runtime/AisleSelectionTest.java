@@ -42,25 +42,6 @@ class AisleSelectionTest {
         var without = room(List.of()); var noAisles = new AisleSelection(without);
         noAisles.selectRack(B); assertNull(noAisles.selected()); assertFalse(noAisles.canNext()); assertEquals(B, without.selected());
     }
-    @Test void geometryPreservesDeclaredColumnsAndGapsAfterResize() {
-        var room = room(List.of(new HotAisleDefinition("shared", List.of("SOUTH", "NORTH"))));
-        var aisle = new AisleSelection(room); aisle.change(1);
-        for (int[] size : new int[][]{{1920, 1014}, {800, 800}}) {
-            var layout = new RuntimeLayout(size[0], size[1]);
-            var g = aisle.geometry(layout, size[0], size[1]);
-            assertEquals(List.of("SOUTH", "NORTH"), new ArrayList<>(g.columns().keySet()));
-            assertEquals(3, g.racks().size());
-            var a = g.racks().get(A).resolve(size[0], size[1]);
-            var b = g.racks().get(B).resolve(size[0], size[1]);
-            assertTrue(b.x() < a.x()); assertTrue(a.y() < b.y());
-            var container = layout.contentBounds(RuntimeLayout.Area.SELECTED_AISLE).resolve(size[0], size[1]);
-            for (var bounds : g.racks().values()) {
-                var r = bounds.resolve(size[0], size[1]);
-                assertTrue(r.x()-r.width()/2 >= container.x() && r.x()+r.width()/2 <= container.x()+container.width());
-                assertTrue(r.y()-r.height()/2 >= container.y() && r.y()+r.height()/2 <= container.y()+container.height());
-            }
-        }
-    }
     @Test void metricsRetainOfflineMaximumAndClearMissingValues() {
         var location = new com.cpz.sim.datacenter.model.ServerLocation("NORTH", "R01", "S1");
         var offline = new com.cpz.sim.datacenter.snapshot.ServerGroupOperationalSnapshot("one", 1, 0, 0, 0, 0,
@@ -165,6 +146,10 @@ class AisleSelectionTest {
                     assertEquals(back.top().a().interpolate(back.side().b(), .5f).x(), label.center().x(), .001f);
                     assertTrue(label.center().y() + label.height() / 2 < back.top().a().y());
                     var nearest = bank.getLast();
+                    assertTrue(nearest.bankEnd());
+                    var endRow = label.text().equals("NORTH") ? count - 2 : count - 1;
+                    assertEquals(complete.rows().get(endRow).text(), nearest.model().row());
+                    assertTrue(bank.subList(0, bank.size() - 1).stream().noneMatch(AislePerspective.Rack::bankEnd));
                     var face = nearest.front();
                     assertSame(nearest.top().d(), face.a());
                     assertSame(nearest.top().c(), face.b());

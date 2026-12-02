@@ -1,5 +1,6 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
+import com.cpz.processing.controls.controls.geometry.ControlBounds;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -49,7 +50,7 @@ class RuntimeLayoutTest {
         assertEquals(a.height(), b.height(), .001f);
         assertEquals(a.x() / 1920, b.x() / 3000, .00001f);
     }
-    @Test void selectedAisleAlignsWithRoomAndLeavesSpaceOnBothSides() {
+    @Test void selectedAisleMovesCloserToTheRoomWithoutChangingItsWidth() {
         for (int[] size : new int[][]{{1920, 993}, {1600, 828}, {800, 800}}) {
             int width = size[0], height = size[1];
             var layout = new RuntimeLayout(width, height);
@@ -58,10 +59,59 @@ class RuntimeLayoutTest {
             var rack = layout.resolve(RuntimeLayout.Area.SELECTED_RACK, width, height);
             assertEquals(room.y(), aisle.y(), .001f);
             assertEquals(room.height(), aisle.height(), .001f);
-            assertEquals(layout.spacing(height), aisle.x() - room.x() - room.width(), .001f);
-            assertEquals(layout.spacing(height), rack.x() - aisle.x() - aisle.width(), .001f);
+            float shift = 9f / 1011 * height;
+            float originalLeft = room.x() + room.width() + layout.spacing(height);
+            assertEquals(originalLeft - shift, aisle.x(), .001f);
+            assertTrue(aisle.x() > room.x() + room.width());
+            float originalWidth = rack.x() - layout.spacing(height) - originalLeft;
+            assertEquals(originalWidth * .946f, aisle.width(), .001f);
+            assertEquals(layout.spacing(height) + originalWidth * .054f + shift,
+                    rack.x() - aisle.x() - aisle.width(), .001f);
         }
     }
+    @Test void aisleChartAndPerspectiveKeepTheirPositionsWithinTheTranslatedPanel() {
+        var room = RoomMap.load();
+        for (int[] size : new int[][]{{1920, 1011}, {1600, 828}, {800, 800}}) {
+            var layout = new RuntimeLayout(size[0], size[1]);
+            var panel = layout.resolve(RuntimeLayout.Area.SELECTED_AISLE, size[0], size[1]);
+            var operation = layout.aisleOperation(size[0], size[1]);
+            var perspective = operation.perspective();
+            var strip = operation.strip();
+
+            assertEquals(panel.x() + panel.width() * (.675f / .946f), strip.x(), .001f);
+            assertEquals(panel.width() * (.271f / .946f), strip.width(), .001f);
+            assertEquals(panel.x() + panel.width(), strip.x() + strip.width(), .001f);
+            assertEquals(panel.x() + panel.width() * .035f, perspective.x(), .001f);
+            assertEquals(panel.width() * .659f, perspective.width(), .001f);
+            assertEquals(perspective.y(), strip.y(), .001f);
+            assertEquals(perspective.height(), strip.height(), .001f);
+            assertEquals(operation.footer().y(), strip.y() + strip.height(), .001f);
+
+            var wallAisle = AislePerspective.project(room, java.util.List.of("C01"), perspective);
+            assertFalse(wallAisle.rows().isEmpty());
+            for (var label : wallAisle.rows()) {
+                assertTrue(label.textAnchor().x() + label.width() < strip.x());
+            }
+            for (var arrow : wallAisle.sideArrows()) {
+                assertTrue(Math.max(arrow.tail().x(), arrow.tip().x()) < strip.x());
+            }
+        }
+    }
+
+    @Test void aisleNavigationMovesWithThePanelAtEachCanvasSize() {
+        var configured = ControlBounds.relative(.635537239583f, .09844612286f, .01533f, .01544f);
+        for (int[] size : new int[][]{{1920, 1011}, {1600, 828}, {800, 800}}) {
+            int width = size[0], height = size[1];
+            var layout = new RuntimeLayout(width, height);
+            var expected = configured.resolve(width, height);
+            var actual = layout.aisleNavigationBounds(configured, width, height).resolve(width, height);
+            assertEquals(expected.x() - 9f / 1011 * height, actual.x(), .001f);
+            assertEquals(expected.y(), actual.y(), .001f);
+            assertEquals(expected.width(), actual.width(), .001f);
+            assertEquals(expected.height(), actual.height(), .001f);
+        }
+    }
+
     @Test void footerPlaybackTracksClassicAnchorsAndFitsArtwork() throws Exception {
         var toggles = processing.data.JSONObject.parse(java.nio.file.Files.readString(
                 java.nio.file.Path.of("data/config/toggles.json"))).getJSONArray("controls");

@@ -2,6 +2,7 @@ package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.processing.controls.controls.label.Label;
 import com.cpz.processing.controls.controls.button.Button;
+import com.cpz.processing.controls.controls.button.ButtonFactory;
 import com.cpz.processing.controls.controls.button.config.ButtonConfigLoader;
 import com.cpz.processing.controls.controls.button.config.ButtonStyleConfig;
 import com.cpz.processing.controls.controls.button.style.DefaultButtonStyle;
@@ -15,9 +16,9 @@ import com.cpz.processing.controls.core.input.PointerEvent;
 import com.cpz.processing.controls.core.overlay.OverlayManager;
 import com.cpz.processing.controls.core.overlay.notification.NotificationManager;
 import com.cpz.processing.controls.core.overlay.notification.config.NotificationConfigLoader;
+import com.cpz.processing.controls.core.overlay.tooltip.config.TooltipJsonSupport;
 import com.cpz.processing.controls.core.util.JsonConfigSupport;
 import com.cpz.sim.datacenter.model.RackLocation;
-import com.cpz.sim.datacenter.snapshot.RackOperationalSnapshot;
 import com.cpz.processing.controls.controls.label.config.LabelStyleConfig;
 import com.cpz.processing.controls.controls.label.style.DefaultLabelStyle;
 import com.cpz.processing.controls.controls.label.style.HorizontalAlign;
@@ -53,6 +54,7 @@ import static com.cpz.sim.datacenter.ui.util.Constants.*;
 
 /** Composes the shell and room map using public controls. */
 public final class RuntimeView implements AutoCloseable {
+    private static final String AISLE_NAVIGATION_CONFIG = "data/config/buttonsAisleNavigation.json";
     private static final String SPEED_BUTTONS_CONFIG = "data/config/buttonsPlay.json";
     private static final float SPEED_ICON_SIZE = .02316213494f;
 
@@ -68,16 +70,10 @@ public final class RuntimeView implements AutoCloseable {
     private final SelectedAisleRacks operationRacks;
     private final SelectedAisleStrip operationStrip;
     private final SelectedAisleFooter operationFooter;
-    private final Map<RackLocation, Button> aisleButtons = new LinkedHashMap<>();
-    private final Map<String, Label> aisleColumns = new LinkedHashMap<>();
-    private final List<Button> aisleNavigation = new ArrayList<>();
+    private final List<AisleNavigationButton> aisleNavigation;
     private final AisleSelection aisle;
-    private final Button aisleMode;
-    private boolean aisleCooling;
-    private String aisleSelectionStatus, aisleCoolingText;
-    private AisleSelection.Geometry aisleGeometry;
+    private String aisleSelectionStatus;
     private final RoomMap room;
-    private final PFont font;
     private final RuntimeSession session;
     private final RuntimeClock clock;
     private final RackPanel rackPanel;
@@ -106,16 +102,17 @@ public final class RuntimeView implements AutoCloseable {
     private final Label footerLabel;
     private final Label footerValueLabel;
 
+    private record AisleNavigationButton(Button button, ControlBounds configuredBounds) { }
+
     public RuntimeView(PApplet sketch, RuntimeLayout layout, PFont font, RoomMap room, RuntimeSession session, RuntimeClock clock) {
         this.sketch = sketch;
         this.canvasBackground = sketch.loadImage("data/img/ui_background.png");
         this.headerBackground = new HeaderBackground(sketch);
         this.footerBackground = sketch.loadImage("data/img/ui_backgroundFooter.png");
         this.room = room;
-        this.aisle = new AisleSelection(room);
+        this.aisle = new AisleSelection(room, SelectedAisleConfig.load(sketch));
         this.session = session;
         this.clock = clock;
-        this.font = font;
         this.layout = layout;
         this.layoutWidth = sketch.width;
         this.layoutHeight = sketch.height;
@@ -164,36 +161,10 @@ public final class RuntimeView implements AutoCloseable {
         operationRacks = new SelectedAisleRacks(sketch, headerFont);
         operationStrip = new SelectedAisleStrip(sketch, headerFont, session);
         operationFooter = new SelectedAisleFooter(sketch, headerFont, session, sharedLabels);
-        for (String column : room.hotAisles().stream().flatMap(a -> a.columns().stream()).distinct().toList()) {
-            aisleColumns.put(column, createLabel("AisleColumn" + column, column, layout.contentBounds(SELECTED_AISLE),
-                    font, textSize * .72f, COLOR_WHITE_LABEL, HorizontalAlign.CENTER));
-        }
-        for (var rack : room.racks()) {
-            var button = new Button(sketch, rack.location().rackCode().value(), layout.contentBounds(SELECTED_AISLE));
-            button.setStyle(buttonStyle(false, COLOR_EMPTY_RACK));
-            button.setTextSize(ControlMeasure.relative(.012f));
-            button.setClickListener(() -> select(rack.location()));
-            button.setVisible(false);
-            aisleButtons.put(rack.location(), button);
-        }
-        var aisleBounds = layout.resolve(SELECTED_AISLE, layoutWidth, layoutHeight);
-        for (int i = 0; i < 2; i++) {
-            var button = new Button(sketch, i == 0 ? "‹" : "›",
-                    SelectedAisleHeader.navigationBounds(aisleBounds, i, layoutWidth, layoutHeight));
-            button.setStyle(buttonStyle(false, 0xff102733));
-            button.setTextSize(ControlMeasure.relative(.016f));
-            aisleNavigation.add(button);
-        }
-        aisleNavigation.get(0).setClickListener(() -> changeAisle(-1));
-        aisleNavigation.get(1).setClickListener(() -> changeAisle(1));
-        aisleMode = new Button(sketch, "Cooling", SelectedAisleHeader.modeBounds(aisleBounds, layoutWidth, layoutHeight));
-        aisleMode.setStyle(buttonStyle(false, 0xff102733));
+        aisleNavigation = loadAisleNavigation();
+        aisleNavigation.get(0).button().setClickListener(() -> changeAisle(-1));
+        aisleNavigation.get(1).button().setClickListener(() -> changeAisle(1));
         layoutAisleControls();
-        aisleMode.setClickListener(() -> {
-            aisleCooling = !aisleCooling;
-            operationRacks.resetPointer();
-            updateAisle();
-        });
         rackPanel = new RackPanel(sketch, font, room, session, layout);
         coolingPanel = new CoolingRoomPanel(sketch, font, session, layout);
         coolingPanel.setUnmappedFanCount(mapPanel.unmappedFanCount());
@@ -223,25 +194,31 @@ public final class RuntimeView implements AutoCloseable {
         select(room.initialRack());
     }
 
-    private void layoutAisleControls() {
-        var panel = layout.resolve(SELECTED_AISLE, layoutWidth, layoutHeight);
-        for (int i = 0; i < aisleNavigation.size(); i++) {
-            aisleNavigation.get(i).setBounds(SelectedAisleHeader.navigationBounds(panel, i, layoutWidth, layoutHeight));
+    private List<AisleNavigationButton> loadAisleNavigation() {
+        var path = AISLE_NAVIGATION_CONFIG;
+        var root = JsonConfigSupport.loadRequiredObject(sketch, path, "aisle navigation");
+        var entries = JsonConfigSupport.getRequiredArray(root, "controls", path);
+        var loader = new ButtonConfigLoader(sketch, TooltipJsonSupport.readTooltipStyles(sketch, root, path));
+        var buttons = new LinkedHashMap<String, AisleNavigationButton>();
+        for (int i = 0; i < entries.size(); i++) {
+            var config = loader.loadFromJson(entries.getJSONObject(i), path);
+            buttons.put(config.getCode(), new AisleNavigationButton(ButtonFactory.create(sketch, config), config.getBounds()));
         }
-        var modeBounds = SelectedAisleHeader.modeBounds(panel, layoutWidth, layoutHeight);
-        aisleMode.setBounds(modeBounds);
-        // Fit "Operation", the longer of the two monospaced button labels.
-        float modeWidth = modeBounds.resolve(layoutWidth, layoutHeight).width();
-        aisleMode.setTextSize(ControlMeasure.relative(Math.min(.012f, modeWidth / (6.2f * layoutHeight))));
+        return List.of(buttons.get("btnPreviousAisle"), buttons.get("btnNextAisle"));
+    }
+
+    private void layoutAisleControls() {
+        for (var navigation : aisleNavigation) {
+            navigation.button().setBounds(layout.aisleNavigationBounds(navigation.configuredBounds(), layoutWidth, layoutHeight));
+        }
         operationFooter.layout(layout.aisleOperation(layoutWidth, layoutHeight).footer(), layoutHeight);
     }
     private void changeAisle(int direction) { aisle.change(direction); refreshSelection(); }
     private void updateAisle() {
         var selected = aisle.selected();
         trendsPanel.refresh(selected == null ? null : selected.code());
-        aisleMode.setText(aisleCooling ? "Operation" : "Cooling");
-        aisleNavigation.get(0).setEnabled(aisle.canPrevious());
-        aisleNavigation.get(1).setEnabled(aisle.canNext());
+        aisleNavigation.get(0).button().setEnabled(aisle.canPrevious());
+        aisleNavigation.get(1).button().setEnabled(aisle.canNext());
         aisleSelectionStatus = "";
         if (selected == null) {
             aisleSelectionStatus = room.hotAisles().isEmpty() ? "No aisles configured"
@@ -251,34 +228,9 @@ public final class RuntimeView implements AutoCloseable {
         var group = selected == null ? null : snapshot.operationalSnapshot().findServerGroup(selected.code()).orElse(null);
         aisleHeader.refresh(group, session);
         var cooling = RuntimeMetrics.aisle(selected, session.coolingZones(), snapshot.coolingSnapshot());
-        aisleCoolingText = null;
-        if (aisleCooling) {
-            updateCoolingRacks();
-            aisleCoolingText = selected == null ? "No aisle selected\nSUPPLY/EXHAUST: -- m³/s"
-                    : RuntimeMetrics.aisleText(cooling);
-        } else {
-            operationStrip.refresh(selected == null ? null : selected.code(), cooling,
-                    layout.aisleOperation(layoutWidth, layoutHeight).strip());
-            operationFooter.refresh(cooling.group());
-        }
-    }
-
-    private void updateCoolingRacks() {
-        aisleGeometry = aisle.geometry(layout, layoutWidth, layoutHeight);
-        aisleColumns.forEach((code, label) -> {
-            var bounds = aisleGeometry.columns().get(code);
-            label.setVisible(bounds != null);
-            if (bounds != null) label.setBounds(bounds);
-        });
-        var racks = session.snapshot().operationalSnapshot().racks();
-        aisleButtons.forEach((location, button) -> {
-            var bounds = aisleGeometry.racks().get(location);
-            button.setVisible(bounds != null);
-            if (bounds != null) {
-                button.setBounds(bounds);
-                button.setStyle(buttonStyle(location.equals(room.selected()), rackColor(racks.get(location))));
-            }
-        });
+        operationStrip.refresh(selected == null ? null : selected.code(), cooling,
+                layout.aisleOperation(layoutWidth, layoutHeight).strip());
+        operationFooter.refresh(cooling.group());
     }
 
     private com.cpz.processing.controls.controls.geometry.ControlBounds playbackBounds(int index) {
@@ -328,20 +280,6 @@ public final class RuntimeView implements AutoCloseable {
         return factor == Math.rint(factor) ? "x" + (int) factor : "x" + factor;
     }
 
-    private int rackColor(RackOperationalSnapshot rack) {
-        return RackDisplay.color(rack, session.range());
-    }
-    private DefaultButtonStyle buttonStyle(boolean selected, int fill) {
-        var style = new ButtonStyleConfig();
-        style.font = font;
-        style.fillOverride = fill;
-        style.strokeOverride = selected ? 0xff8ddcff : 0xff82909b;
-        style.textOverride = 0xffeeeeee;
-        style.strokeWeight = selected ? 2 : 1;
-        style.strokeWeightHover = 2;
-        return new DefaultButtonStyle(style);
-    }
-
     private void select(RackLocation location) {
         aisle.selectRack(location);
         refreshSelection();
@@ -372,14 +310,15 @@ public final class RuntimeView implements AutoCloseable {
         if (!wasCooling && !coolingPanel.showing()) mapPanel.pointer(pointer);
         rackCoolingPanel.pointer(pointer);
         playback.forEach(button -> button.handlePointerEvent(pointer));
-        if (aisleCooling) {
-            aisleButtons.values().forEach(button -> button.handlePointerEvent(pointer));
-        } else {
-            var target = operationRacks.pointer(pointer);
-            if (target != null) select(target);
+        var target = operationRacks.pointer(pointer);
+        if (target != null) select(target);
+        for (var navigation : aisleNavigation.reversed()) {
+            var button = navigation.button();
+            button.handlePointerEvent(pointer);
+            // The topmost enabled button owns the press if the configured bounds overlap.
+            if (pointer.getType() == PointerEvent.Type.PRESS
+                    && button.isEnabled() && button.canConsumePointerEvent(pointer)) break;
         }
-        aisleNavigation.forEach(button -> button.handlePointerEvent(pointer));
-        aisleMode.handlePointerEvent(pointer);
         trendsPanel.pointer(pointer);
     }
 
@@ -517,17 +456,14 @@ public final class RuntimeView implements AutoCloseable {
         footerValueLabel.draw();
         mapPanel.draw(layout, coolingPanel.showing(), aisle.selected());
         coolingPanel.draw();
-        aisleHeader.draw(layout.resolve(SELECTED_AISLE, layoutWidth, layoutHeight), aisle.columnName(), aisleSelectionStatus, aisleCoolingText);
-        aisleNavigation.forEach(Button::draw);
-        aisleMode.draw();
+        aisleHeader.draw(layout.resolve(SELECTED_AISLE, layoutWidth, layoutHeight), aisle.columnName(), aisleSelectionStatus);
+        aisleNavigation.forEach(navigation -> navigation.button().draw());
         var maximumRack = aisleHeader.metrics().maximumLocation().map(location -> location.rackLocation()).orElse(null);
-        if (aisleCooling) drawCoolingRacks(maximumRack);
-        else {
-            var operation = layout.aisleOperation(layoutWidth, layoutHeight);
-            operationRacks.draw(session.snapshot().operationalSnapshot(), session.range(), room.selected(), maximumRack);
-            operationStrip.draw(operation.strip());
-            operationFooter.draw(operation);
-        }
+        var operation = layout.aisleOperation(layoutWidth, layoutHeight);
+        operationRacks.draw(session.snapshot().operationalSnapshot(), session.range(), room.selected(),
+                maximumRack, aisleHeader.maximumColor());
+        operationStrip.draw(operation.strip());
+        operationFooter.draw(operation);
         if (!rackCoolingPanel.expanded()) rackPanel.draw();
         rackCoolingPanel.draw();
         summaryPanel.draw();
@@ -535,21 +471,6 @@ public final class RuntimeView implements AutoCloseable {
         playback.forEach(Button::draw);
         alertsPanel.drawTrigger();
         overlays.getActiveOverlays().forEach(overlay -> overlay.getRender().run());
-    }
-
-    private void drawCoolingRacks(RackLocation maximumRack) {
-        aisleColumns.values().forEach(Label::draw);
-        aisleButtons.values().forEach(Button::draw);
-        if (maximumRack == null) return;
-        var bounds = aisleGeometry.racks().get(maximumRack);
-        if (bounds == null) return;
-        var b = bounds.resolve(layoutWidth, layoutHeight);
-        sketch.pushStyle();
-        sketch.fill(0xffffe477);
-        sketch.textAlign(PApplet.RIGHT, PApplet.CENTER);
-        sketch.textSize(layoutHeight * .012f);
-        sketch.text("*", b.x() + b.width() * .44f, b.y());
-        sketch.popStyle();
     }
 
     @Override public void close() {

@@ -1,6 +1,7 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.processing.controls.controls.geometry.ControlBounds;
+import com.cpz.processing.controls.controls.geometry.ControlMeasure;
 import com.cpz.processing.controls.controls.geometry.ResolvedBounds;
 import java.util.EnumMap;
 import java.util.Map;
@@ -12,8 +13,13 @@ public final class RuntimeLayout {
     // CLASSIC's room inset leaves clearance inside the outer frame (x ≈ 87 and 3754).
     private static final float BODY_INSET = 108f / 3840;
     private static final float BODY_BOTTOM = .900f;
-    // Separator and main-body bottom measured from the CLASSIC selected-aisle frame.
-    private static final float AISLE_STRIP_START = .729f;
+    // The Inkscape frame starts 9 px farther left at a canvas height of 1011 px.
+    private static final float AISLE_LEFT_SHIFT = 9f / 1011;
+    // The Inkscape frame is about 945 design units wide in the original 1000-unit slot.
+    private static final float AISLE_FRAME_WIDTH_SCALE = .946f;
+    private static final float AISLE_PERSPECTIVE_END = .729f;
+    // Keep the strip at 67.5% of the original slot as the frame narrows.
+    private static final float AISLE_STRIP_START = .675f / AISLE_FRAME_WIDTH_SCALE;
     private static final float AISLE_BODY_BOTTOM = .907f;
     private final Map<Area, ControlBounds> areas = new EnumMap<>(Area.class);
     private final Map<Area, ControlBounds> titles = new EnumMap<>(Area.class);
@@ -39,8 +45,9 @@ public final class RuntimeLayout {
         put(Area.SELECTED_RACK, left + row * .73f + 2 * GAP, mainY, row * .27f, mh, aspect);
         var room = resolve(Area.ROOM, aspect, 1);
         var rack = resolve(Area.SELECTED_RACK, aspect, 1);
-        float aisleLeft = room.x() + room.width() + GAP;
-        float aisleWidth = rack.x() - GAP - aisleLeft;
+        float aisleSlotLeft = room.x() + room.width() + GAP;
+        float aisleWidth = (rack.x() - GAP - aisleSlotLeft) * AISLE_FRAME_WIDTH_SCALE;
+        float aisleLeft = aisleSlotLeft - AISLE_LEFT_SHIFT;
         put(Area.SELECTED_AISLE, aisleLeft, room.y(), aisleWidth, room.height(), aspect);
         float rackGridTop = SelectedAisleHeader.rackGridTop(room.y(), room.height());
         contents.put(Area.SELECTED_AISLE, relative(aisleLeft + GAP, rackGridTop,
@@ -82,16 +89,22 @@ public final class RuntimeLayout {
     public ControlBounds titleBounds(Area area) { return titles.get(area); }
     public ControlBounds contentBounds(Area area) { return contents.get(area); }
 
+    ControlBounds aisleNavigationBounds(ControlBounds configured, int width, int height) {
+        return configured.withPosition(
+                ControlMeasure.absolute(configured.x().resolve(width) - AISLE_LEFT_SHIFT * height), configured.y());
+    }
+
     AisleOperation aisleOperation(float width, float height) {
         var panel = resolve(Area.SELECTED_AISLE, width, height);
-        float divider = panel.x() + panel.width() * AISLE_STRIP_START;
+        float perspectiveEnd = panel.x() + panel.width() * AISLE_PERSPECTIVE_END;
+        float stripX = panel.x() + panel.width() * AISLE_STRIP_START;
         float top = SelectedAisleHeader.rackGridTop(panel.y(), panel.height());
         float footerTop = panel.y() + panel.height() * AISLE_BODY_BOTTOM;
         float bodyHeight = footerTop - top;
         float inset = panel.width() * .035f;
         return new AisleOperation(
-                new ResolvedBounds(panel.x() + inset, top, divider - panel.x() - 2 * inset, bodyHeight),
-                new ResolvedBounds(divider, top, panel.x() + panel.width() - divider, bodyHeight),
+                new ResolvedBounds(panel.x() + inset, top, perspectiveEnd - panel.x() - 2 * inset, bodyHeight),
+                new ResolvedBounds(stripX, top, panel.x() + panel.width() - stripX, bodyHeight),
                 new ResolvedBounds(panel.x() + inset, footerTop, panel.width() - 2 * inset,
                         panel.height() * (1 - AISLE_BODY_BOTTOM)));
     }
