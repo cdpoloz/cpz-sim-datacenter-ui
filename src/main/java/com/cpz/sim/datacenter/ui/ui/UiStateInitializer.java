@@ -1,8 +1,5 @@
 package com.cpz.sim.datacenter.ui.ui;
 
-import com.cpz.sim.datacenter.input.DatacenterDataInputMode;
-import com.cpz.sim.datacenter.input.PowerInputGranularity;
-import com.cpz.sim.datacenter.input.TemperatureInputGranularity;
 import com.cpz.sim.datacenter.snapshot.RackOperationalSnapshot;
 import com.cpz.sim.datacenter.ui.app.ApplicationComponent;
 import com.cpz.sim.datacenter.ui.app.ApplicationContext;
@@ -49,30 +46,12 @@ public class UiStateInitializer extends ApplicationComponent {
     }
 
     private void initializeDataInputMode() {
-        String selectedRackTemperature = "TEMP";
-        String selectedRackLoad = "LOAD";
-        String selectedRackPower = "POWER";
-        String inferred = " (i)";
         var definition = simulationContainer.datacenterDefinition();
-        DatacenterDataInputMode datacenterDataInputMode = definition.dataInputMode();
-        PowerInputGranularity powerGranularity = definition.powerInputGranularity();
-        TemperatureInputGranularity temperatureGranularity = definition.temperatureInputGranularity();
-        switch (datacenterDataInputMode) {
-            case UTILIZATION_DRIVEN -> selectedRackPower += inferred;
-            case POWER_DRIVEN -> {
-                selectedRackLoad += inferred;
-                if (powerGranularity == PowerInputGranularity.RACK) selectedRackPower += inferred;
-            }
-            case TEMPERATURE_DRIVEN -> {
-                selectedRackPower += inferred;
-                selectedRackLoad += inferred;
-                if (temperatureGranularity == TemperatureInputGranularity.RACK) selectedRackTemperature += inferred;
-            }
-        }
+        var headings = RackTablePresentation.headings(definition);
         uiComponentContainer.labels().get("lblDataInputMode").setText(HeaderText.dataInputMode(definition));
-        uiComponentContainer.labels().get("lblSelectedRackTemperature").setText(selectedRackTemperature);
-        uiComponentContainer.labels().get("lblSelectedRackLoad").setText(selectedRackLoad);
-        uiComponentContainer.labels().get("lblSelectedRackPower").setText(selectedRackPower);
+        uiComponentContainer.labels().get("lblSelectedRackTemperature").setText(headings.temperature());
+        uiComponentContainer.labels().get("lblSelectedRackLoad").setText(headings.load());
+        uiComponentContainer.labels().get("lblSelectedRackPower").setText(headings.power());
     }
 
     private void initializeTemperatureScale(float minServerTemperatureCelsius, float maxServerTemperatureCelsius, String simpleTemperatureFormat) {

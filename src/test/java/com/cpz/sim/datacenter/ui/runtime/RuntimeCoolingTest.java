@@ -2,7 +2,11 @@ package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
 import com.cpz.processing.controls.controls.button.Button;
+import com.cpz.processing.controls.controls.toggle.Toggle;
 import com.cpz.processing.controls.core.input.PointerEvent;
+import com.cpz.processing.controls.core.overlay.OverlayManager;
+import com.cpz.processing.controls.core.overlay.tooltip.TooltipBounds;
+import com.cpz.processing.controls.core.overlay.tooltip.util.TooltipOverlayController;
 import com.cpz.sim.datacenter.cooling.CoolingUnitType;
 import com.cpz.sim.datacenter.model.RackLocation;
 import org.junit.jupiter.api.Test;
@@ -81,9 +85,9 @@ class RuntimeCoolingTest {
         var masters=(List<?>)field(panel,"masters");
         assertFalse(((com.cpz.processing.controls.controls.button.Button)masters.getLast()).isEnabled());
     }
-    @Test void controlsRespectVisibilityAndCurrentRackWithResize() throws Exception {
-        var session=fixture(true,false); var room=RoomMap.load();
-        var sketch=new processing.core.PApplet(); sketch.width=1920;sketch.height=1011;
+    @Test void roomCoolingControlsRespectVisibilityWithResize() throws Exception {
+        var session=fixture(true,false);
+        var sketch=new RuntimeTestApplet(1920, 1011);
         var layout=new RuntimeLayout(sketch.width,sketch.height);
         var panel=new CoolingRoomPanel(sketch,null,session,layout);
         panel.setUnmappedFanCount(1);
@@ -107,34 +111,106 @@ class RuntimeCoolingTest {
         click(panel,tab.getTooltipBounds()); assertFalse(panel.showing());
         click(panel,first.getTooltipBounds()); assertEquals(4,session.coolingActive(CoolingUnitType.SUPPLY));
         assertSame(before,session.snapshot());
-        var rackPanel=new RackCoolingPanel(sketch,null,session,room,new RuntimeLayout(800,800));
-        var rackTab=(com.cpz.processing.controls.controls.button.Button)field(rackPanel,"tab");
-        var rackToggle=(com.cpz.processing.controls.controls.button.Button)field(rackPanel,"toggle");
-        room.select(new RackLocation("C01","R01")); rackPanel.refresh(); click(rackPanel,rackTab.getTooltipBounds());
-        assertTrue(rackToggle.isVisible()); boolean initial=session.rackCooling(room.selected()).orElseThrow().enabled();
-        click(rackPanel,rackToggle.getTooltipBounds()); assertNotEquals(initial,session.rackCooling(room.selected()).orElseThrow().enabled());
-        room.select(new RackLocation("C02","R01"));rackPanel.refresh();assertFalse(rackToggle.isVisible());
-        click(rackPanel,rackToggle.getTooltipBounds()); assertNotEquals(initial,session.rackCooling(new RackLocation("C01","R01")).orElseThrow().enabled());
-        room.clearSelection();rackPanel.refresh();assertFalse(rackToggle.isVisible());assertSame(before,session.snapshot());
     }
+
+    @Test void snowflakeUpdatesOnlyTheSelectedUnitAndItsTooltipWhilePaused() throws Exception {
+        var session = fixture(true, false);
+        var room = new RoomMap(session.definition().layout());
+        var sketch = new RuntimeTestApplet(1920, 1011);
+        var layout = new RuntimeLayout(sketch.width, sketch.height);
+        var props = new Properties();
+        try (var in = Files.newInputStream(Path.of("data/config.properties"))) { props.load(in); }
+        var first = new RackLocation("C01", "R01");
+        var second = new RackLocation("C01", "R06");
+        var unequipped = new RackLocation("C01", "R02");
+        var snapshot = session.snapshot();
+        try (var view = new RuntimeView(sketch, layout, null, room, session, new RuntimeClock(props, () -> 0))) {
+            var rack = (RackCoolingPanel) field(view, "rackCoolingPanel");
+            var snowflake = (Toggle) field(rack, "snowflake");
+            var overlays = (OverlayManager) field(view, "overlays");
+            var bounds = snowflake.getTooltipBounds();
+            var tooltip = snowflake.getTooltip();
+            var originalLines = tooltip.getText().lines().toList();
+            assertEquals(6, originalLines.size());
+            assertEquals("INTERNAL RACK COOLING: ON", originalLines.getFirst());
+            assertEquals("ELECTRICAL INPUT: 1.00 kW", originalLines.getLast());
+            assertEquals(1, snowflake.getState());
+
+            mouse(view, MouseEvent.MOVE, bounds.centerX(), bounds.centerY());
+            assertEquals(1, overlays.getActiveOverlays().size());
+            mouse(view, MouseEvent.PRESS, bounds.centerX(), bounds.centerY());
+            assertTrue(session.rackCooling(first).orElseThrow().enabled());
+            mouse(view, MouseEvent.RELEASE, bounds.centerX(), bounds.centerY());
+            assertEquals(0, snowflake.getState());
+            assertFalse(session.rackCooling(first).orElseThrow().enabled());
+            assertTrue(session.rackCooling(second).orElseThrow().enabled());
+            var offLines = tooltip.getText().lines().toList();
+            assertEquals("INTERNAL RACK COOLING: OFF", offLines.getFirst());
+            assertEquals("ELECTRICAL INPUT: 0.00 kW", offLines.getLast());
+            assertEquals(originalLines.subList(1, 5), offLines.subList(1, 5));
+            assertEquals(1, overlays.getActiveOverlays().size());
+
+            mouse(view, MouseEvent.EXIT, bounds.centerX(), bounds.centerY());
+            assertTrue(overlays.getActiveOverlays().isEmpty());
+            mouse(view, MouseEvent.MOVE, bounds.centerX(), bounds.centerY());
+            mouse(view, MouseEvent.PRESS, bounds.centerX(), bounds.centerY());
+            room.select(second);
+            rack.refresh();
+            assertTrue(overlays.getActiveOverlays().isEmpty());
+            mouse(view, MouseEvent.RELEASE, bounds.centerX(), bounds.centerY());
+            assertTrue(session.rackCooling(second).orElseThrow().enabled());
+            var selected = session.rackCooling(second).orElseThrow();
+            assertTrue(tooltip.getText().contains(String.format(Locale.ROOT, "RACK AIR TEMP: %.1f°C",
+                    selected.lastTick().orElseThrow().airTemperatureCelsius())));
+
+            room.select(unequipped);
+            rack.refresh();
+            assertFalse(snowflake.isVisible());
+            assertFalse(snowflake.isEnabled());
+            assertFalse(tooltip.isEnabled());
+            assertEquals("", tooltip.getText());
+            mouse(view, MouseEvent.MOVE, bounds.centerX(), bounds.centerY());
+            mouse(view, MouseEvent.PRESS, bounds.centerX(), bounds.centerY());
+            mouse(view, MouseEvent.RELEASE, bounds.centerX(), bounds.centerY());
+            assertTrue(overlays.getActiveOverlays().isEmpty());
+            assertFalse(session.rackCooling(first).orElseThrow().enabled());
+            assertTrue(session.rackCooling(second).orElseThrow().enabled());
+
+            room.select(first);
+            rack.refresh();
+            assertEquals(0, snowflake.getState());
+            mouse(view, MouseEvent.PRESS, bounds.centerX(), bounds.centerY());
+            mouse(view, MouseEvent.RELEASE, bounds.centerX(), bounds.centerY());
+            assertEquals(1, snowflake.getState());
+            assertTrue(session.rackCooling(first).orElseThrow().enabled());
+            assertEquals(originalLines, tooltip.getText().lines().toList());
+            mouse(view, MouseEvent.MOVE, 1, 1);
+            assertTrue(overlays.getActiveOverlays().isEmpty());
+            assertSame(snapshot, session.snapshot());
+        }
+    }
+
     @Test void coolingButtonsRemainInsideTheirAreasAtDifferentSizes() throws Exception {
         var session=fixture(true,false); var room=RoomMap.load();
-        var sketch=new processing.core.PApplet(); sketch.width=1920;sketch.height=1011;
+        var sketch=new RuntimeTestApplet(1920, 1011);
         var panel=new CoolingRoomPanel(sketch,null,session,new RuntimeLayout(1920,1011));
-        var rack=new RackCoolingPanel(sketch,null,session,room,new RuntimeLayout(1920,1011));
+        var rack = new RackCoolingPanel(sketch, session, room,
+                new TooltipOverlayController(sketch, new OverlayManager()));
         for (int[] size : new int[][]{{1920,1011},{800,800}}) {
             sketch.width=size[0]; sketch.height=size[1]; var layout=new RuntimeLayout(size[0],size[1]);
-            panel.resize(layout,size[0],size[1]); rack.resize(layout,size[0],size[1]);
+            panel.resize(layout,size[0],size[1]); rack.resize();
             var roomBounds=layout.contentBounds(RuntimeLayout.Area.ROOM).resolve(size[0],size[1]);
             for(String name:List.of("masters","unitButtons","navigation")) for(Object item:(List<?>)field(panel,name)) {
                 var b=((com.cpz.processing.controls.controls.button.Button)item).getTooltipBounds();
                 assertTrue(b.x() >= roomBounds.x()-.01 && b.y() >= roomBounds.y()-.01 && b.x()+b.width() <= roomBounds.x()+roomBounds.width()+.01 && b.y()+b.height() <= roomBounds.y()+roomBounds.height()+.01);
             }
-            var rackBounds=layout.contentBounds(RuntimeLayout.Area.SELECTED_RACK).resolve(size[0],size[1]);
-            for(String name:List.of("tab","toggle")) {
-                var b=((com.cpz.processing.controls.controls.button.Button)field(rack,name)).getTooltipBounds();
-                assertTrue(b.x() >= rackBounds.x()-.01 && b.y() >= rackBounds.y()-.01 && b.x()+b.width() <= rackBounds.x()+rackBounds.width()+.01 && b.y()+b.height() <= rackBounds.y()+rackBounds.height()+.01);
-            }
+            var frame = layout.resolve(RuntimeLayout.Area.SELECTED_RACK, size[0], size[1]);
+            var icon = ((com.cpz.processing.controls.controls.toggle.Toggle) field(rack, "snowflake")).getTooltipBounds();
+            assertTrue(icon.x() >= frame.x() && icon.y() >= frame.y()
+                    && icon.x() + icon.width() <= frame.x() + frame.width()
+                    && icon.y() + icon.height() <= frame.y() + frame.height());
+            assertEquals(session.rackCoolingTooltipTextSize() * sketch.height,
+                    ((Toggle) field(rack, "snowflake")).getTooltip().getStyleConfig().textSize, .001f);
         }
     }
     @Test void mapMastersControlBothGroupsAndCoolingAccessFollowsPlacement() throws Exception {
@@ -290,10 +366,10 @@ class RuntimeCoolingTest {
     }
 
     private Object field(Object object,String name) throws Exception { var field=object.getClass().getDeclaredField(name);field.setAccessible(true);return field.get(object); }
-    private void click(Object panel,com.cpz.processing.controls.core.overlay.tooltip.TooltipBounds bounds) {
+    private void click(CoolingRoomPanel panel, TooltipBounds bounds) {
         for (var type : List.of(com.cpz.processing.controls.core.input.PointerEvent.Type.PRESS,com.cpz.processing.controls.core.input.PointerEvent.Type.RELEASE)) {
             var e=new com.cpz.processing.controls.core.input.PointerEvent(type,bounds.centerX(),bounds.centerY());
-            if(panel instanceof CoolingRoomPanel room) room.pointer(e); else ((RackCoolingPanel)panel).pointer(e);
+            panel.pointer(e);
         }
     }
 }

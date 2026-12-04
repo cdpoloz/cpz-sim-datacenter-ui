@@ -2,7 +2,6 @@ package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.processing.controls.controls.button.Button;
 import com.cpz.processing.controls.controls.config.ControlConfigLoader;
-import com.cpz.processing.controls.controls.label.Label;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -110,7 +109,7 @@ class RuntimeSessionTest {
         var edge = right.top().a().interpolate(right.top().d(), .5f).interpolate(right.top().center(), .1f);
         click(view, edge.x(), edge.y());
         assertEquals(target, room.selected());
-        assertEquals("C03 / R01", ((Label) field(field(view, "rackPanel"), "title")).getText());
+        assertEquals("C03-R01", field(field(view, "rackPanel"), "rackCode"));
         var floor = perspective.floor().center();
         click(view, floor.x(), floor.y());
         assertEquals(target, room.selected());
@@ -196,7 +195,7 @@ class RuntimeSessionTest {
         var aisle = (AisleSelection) field(view, "aisle");
         assertEquals("HA01", aisle.selected().code());
         assertEquals("C01", aisle.columnName());
-        assertEquals("C01 / " + rack, ((Label) field(field(view, "rackPanel"), "title")).getText());
+        assertEquals("C01-" + rack, field(field(view, "rackPanel"), "rackCode"));
     }
 
     private static Object field(Object object, String name) throws Exception {

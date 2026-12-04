@@ -15,6 +15,8 @@ import com.cpz.sim.datacenter.ui.simulation.SimulationContainer;
 import com.cpz.sim.datacenter.ui.ui.UiComponentContainer;
 import com.cpz.sim.datacenter.ui.ui.MetricPresentation;
 import com.cpz.sim.datacenter.ui.ui.HealthPresentation;
+import com.cpz.sim.datacenter.ui.ui.RackTablePresentation;
+import com.cpz.sim.datacenter.ui.ui.RackTablePresentation.Status;
 import com.cpz.sim.datacenter.ui.ui.selection.SelectionManager;
 import com.cpz.utils.color.Colors;
 
@@ -167,11 +169,11 @@ public class SelectedRackPanelUpdater extends ApplicationComponent {
         slotTemperatureLabel.setText(String.format(temperatureFormat, temperature.temperatureCelsius()));
         slotLoadLabel.setText(String.format(percentageFormat, energy.utilization() * 100));
         slotPowerLabel.setText(MetricPresentation.power(energy.currentPowerWatts(), powerKwFormat));
-        HardwareStatus status = health.status();
         boolean thermalShutdown = HealthPresentation.isThermalShutdown(health);
         var alertPolicy = HealthPresentation.alertPolicy(simulationContainer.datacenterDefinition());
-        boolean visibleAlert = HealthPresentation.hasActiveCondition(health, alertPolicy);
-        okSlotStatusIndicator.setOn(status != HardwareStatus.OFFLINE && !visibleAlert);
+        Status status = RackTablePresentation.status(true, health, alertPolicy);
+        boolean visibleAlert = status == Status.ALERT;
+        okSlotStatusIndicator.setOn(status == Status.OK);
         alertSlotStatusIndicator.setOn(visibleAlert);
         alertIndicator.setOn(visibleAlert);
         boolean loadAlert = alertPolicy.includes(ServerAlertReason.HIGH_UTILIZATION)
@@ -180,7 +182,7 @@ public class SelectedRackPanelUpdater extends ApplicationComponent {
         boolean temperatureAlert = thermalShutdown || health.hasAlertReason(ServerAlertReason.HIGH_TEMPERATURE);
         updateTemperatureLabelColor(temperatureAlert, slotTemperatureLabel, temperature.temperatureCelsius());
         emptySlotIndicator.setOn(false);
-        indSlotOffline.setOn(status == HardwareStatus.OFFLINE && !thermalShutdown);
+        indSlotOffline.setOn(status == Status.OFFLINE);
         boolean aiServer = installedServer.orElseThrow().getRole() == ServerRole.AI;
         aiSlotIndicator1.setOn(aiServer);
         aiSlotIndicator2.setOn(aiServer);

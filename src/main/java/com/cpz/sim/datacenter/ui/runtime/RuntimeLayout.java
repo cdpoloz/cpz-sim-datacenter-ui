@@ -42,13 +42,16 @@ public final class RuntimeLayout {
         areas.put(Area.ROOM, RoomMapArtwork.panelBounds(aspect));
         titles.put(Area.ROOM, RoomMapArtwork.bounds(aspect, 137, 173, 1675, 226));
         contents.put(Area.ROOM, RoomMapArtwork.bounds(aspect, 206, 399, 1664, 1076));
-        put(Area.SELECTED_RACK, left + row * .73f + 2 * GAP, mainY, row * .27f, mh, aspect);
+        float rackSlotLeft = left + row * .73f + 2 * GAP;
         var room = resolve(Area.ROOM, aspect, 1);
-        var rack = resolve(Area.SELECTED_RACK, aspect, 1);
         float aisleSlotLeft = room.x() + room.width() + GAP;
-        float aisleWidth = (rack.x() - GAP - aisleSlotLeft) * AISLE_FRAME_WIDTH_SCALE;
+        float aisleWidth = (rackSlotLeft - GAP - aisleSlotLeft) * AISLE_FRAME_WIDTH_SCALE;
         float aisleLeft = aisleSlotLeft - AISLE_LEFT_SHIFT;
         put(Area.SELECTED_AISLE, aisleLeft, room.y(), aisleWidth, room.height(), aspect);
+        var aisle = resolve(Area.SELECTED_AISLE, aspect, 1);
+        // Keep the CLASSIC horizontal anchors and share the aisle's vertical edges.
+        put(Area.SELECTED_RACK, aspect * RackPanel.ART_LEFT / 3840,
+                aisle.y(), aspect * RackPanel.ART_WIDTH / 3840, aisle.height(), aspect);
         float rackGridTop = SelectedAisleHeader.rackGridTop(room.y(), room.height());
         contents.put(Area.SELECTED_AISLE, relative(aisleLeft + GAP, rackGridTop,
                 aisleWidth - 2 * GAP, room.y() + room.height() - GAP - rackGridTop, aspect));

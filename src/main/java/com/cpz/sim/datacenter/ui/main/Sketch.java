@@ -12,6 +12,7 @@ import com.cpz.sim.datacenter.ui.app.InfrastructureInitializer;
 import com.cpz.sim.datacenter.ui.controls.ControlManager;
 import com.cpz.sim.datacenter.ui.controls.CoolingToggleManager;
 import com.cpz.sim.datacenter.ui.controls.SelectedRackCoolingControls;
+import com.cpz.sim.datacenter.ui.controls.RackCoolingTooltip;
 import com.cpz.sim.datacenter.ui.resources.ResourceContainer;
 import com.cpz.sim.datacenter.ui.resources.ResourceManager;
 import com.cpz.sim.datacenter.ui.simulation.SimulationContainer;
@@ -125,7 +126,7 @@ public class Sketch extends PApplet {
         rackCoolingControls = new SelectedRackCoolingControls(simulationContainer, uiComponentContainer);
         tooltips = new TooltipOverlayController(this, infrastructureContainer.overlayManager());
         rackCoolingControls.registerTooltips(this, tooltips,
-                Float.parseFloat(PROPS.getProperty("ui.rack-cooling.tooltip.text-size", "0.00906344410876")));
+                RackCoolingTooltip.relativeTextSize(PROPS));
         infrastructureContainer.inputManager().registerLayer(new TooltipInputLayer(1000, tooltips));
         selectionManager = new SelectionManager(context, simulationContainer, uiComponentContainer);
         uiInteractionController = new UiInteractionController(uiStateContainer, simulationManager, coolingToggleManager, selectionManager, rackCoolingControls);

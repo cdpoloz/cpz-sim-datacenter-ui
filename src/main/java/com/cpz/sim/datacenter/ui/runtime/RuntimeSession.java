@@ -9,6 +9,8 @@ import com.cpz.sim.datacenter.snapshot.*;
 import com.cpz.sim.datacenter.system.*;
 import com.cpz.sim.datacenter.temperature.*;
 import com.cpz.sim.datacenter.ui.simulation.*;
+import com.cpz.sim.datacenter.ui.controls.RackCoolingTooltip;
+import com.cpz.sim.datacenter.ui.ui.MetricPresentation;
 import com.cpz.sim.datacenter.workload.*;
 import com.cpz.sim.datacenter.cooling.CoolingUnitType;
 import com.cpz.sim.datacenter.cooling.RackCoolingUnitDefinition;
@@ -28,6 +30,9 @@ public final class RuntimeSession {
     private final String temperatureFormat;
     private final String percentageFormat;
     private final String airflowFormat;
+    private final String powerKwFormat;
+    private final double temperatureWarning;
+    private final float rackCoolingTooltipTextSize;
     private final Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles;
     private final DatacenterDefinition definition;
     private final CoolingSystem cooling;
@@ -39,8 +44,11 @@ public final class RuntimeSession {
 
     public RuntimeSession(DatacenterDefinition definition, Properties props) {
         this.definition = definition;
+        rackCoolingTooltipTextSize = RackCoolingTooltip.relativeTextSize(props);
         temperatureFormat = Objects.requireNonNull(props.getProperty("number.format.temperature"), "number.format.temperature");
         percentageFormat = props.getProperty("number.format.percentage", "%.0f%%");
+        powerKwFormat = props.getProperty("number.format.power.kw", "%.2fkW");
+        temperatureWarning = Double.parseDouble(props.getProperty("simulation.health.temperature.warning-threshold-celsius", "65"));
         airflowFormat = props.getProperty("number.format.airflow", "%.1f / %.1f m³/s");
         var dc = new DatacenterFactory().create(definition);
         serverRoles = dc.getServers().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
@@ -88,6 +96,8 @@ public final class RuntimeSession {
     List<DatacenterSimulationStepSnapshot> recentHistory(int count) { return recorder.history().latest(count); }
     public TemperatureRange range() { return range; }
     public String formatTemperature(double value) { return String.format(Locale.ROOT, temperatureFormat, value); }
+    String formatRackPower(double watts) { return MetricPresentation.power(watts, powerKwFormat); }
+    boolean rackTemperatureWarning(double celsius) { return celsius >= temperatureWarning; }
     String formatPercentage(double fraction) { return String.format(Locale.ROOT, percentageFormat, fraction * 100); }
     String formatAirflow(double supply, double exhaust) { return String.format(Locale.ROOT, airflowFormat, supply, exhaust); }
     Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles() { return serverRoles; }
@@ -106,6 +116,7 @@ public final class RuntimeSession {
     void setCoolingGroup(CoolingUnitType type, boolean enabled) {
         coolingUnits().stream().filter(u -> u.type() == type).forEach(u -> cooling.setEnabled(u.code(), enabled));
     }
+    float rackCoolingTooltipTextSize() { return rackCoolingTooltipTextSize; }
     boolean rackCoolingAvailable() { return thermalPipeline.rackCoolingSystem().isPresent(); }
     Optional<RackCooling> rackCooling(RackLocation location) {
         if (location == null) return Optional.empty();
