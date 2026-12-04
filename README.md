@@ -140,11 +140,11 @@ empty, dark blue denotes offline, and a yellow border marks missing temperature.
 In Sala, **Refrigeración** switches from the map to the configured SUPPLY and
 EXHAUST units; **Mapa** returns to the map. The two master buttons show active
 and total counts: pressing a master turns all of that type off if any are on,
-or turns them all on otherwise. Unit pages use ‹/›. In the selected rack,
-**Frío** opens its integrated-unit details and control; **Slots** returns to the
-slot table. Current ON/OFF and electrical power update immediately. Air
-temperature and extracted heat describe the last simulation tick, so changes
-made while paused take effect in the next step.
+or turns them all on otherwise. Unit pages use ‹/›. For a rack with integrated
+cooling, click its snowflake to turn the unit on or off. Hover over the snowflake
+to see the unit details while the slots remain visible. ON/OFF and electrical
+power update immediately. Air temperature and extracted heat describe the last
+completed simulation tick.
 
 The selected-aisle panel displays cooling metrics alongside the rack view.
 Cooling coverage, air ΔT and recirculation come

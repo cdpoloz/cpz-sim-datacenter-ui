@@ -17,6 +17,8 @@ import com.cpz.processing.controls.core.overlay.OverlayManager;
 import com.cpz.processing.controls.core.overlay.notification.NotificationManager;
 import com.cpz.processing.controls.core.overlay.notification.config.NotificationConfigLoader;
 import com.cpz.processing.controls.core.overlay.tooltip.config.TooltipJsonSupport;
+import com.cpz.processing.controls.core.overlay.tooltip.input.TooltipInputLayer;
+import com.cpz.processing.controls.core.overlay.tooltip.util.TooltipOverlayController;
 import com.cpz.processing.controls.core.util.JsonConfigSupport;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.processing.controls.controls.label.config.LabelStyleConfig;
@@ -84,6 +86,7 @@ public final class RuntimeView implements AutoCloseable {
     private final InputManager input = new InputManager();
     private final MouseInputDispatcher mouse = new MouseInputDispatcher(input);
     private final OverlayManager overlays = new OverlayManager(input.getFocusManager());
+    private final TooltipOverlayController tooltips;
     private final NotificationManager notifications;
     private final SimulationAlertNotifier alertNotifier;
     private final AlertsPanelUpdater alertsPanel;
@@ -137,13 +140,12 @@ public final class RuntimeView implements AutoCloseable {
         footerValueLabel = sharedLabels.get("lblSimulationValue");
         float textSize = sketch.height * .018f;
         for (var area : RuntimeLayout.Area.values()) {
-            if (area == HEADER || area == FOOTER || area == ROOM || area == SELECTED_AISLE) continue;
+            if (area == HEADER || area == FOOTER || area == ROOM || area == SELECTED_AISLE || area == SELECTED_RACK) continue;
             String title = switch (area) {
-                case SELECTED_RACK -> "SELECTED RACK";
                 case SUMMARY -> "GLOBAL OVERVIEW";
                 case TRENDS -> "TRENDS";
                 case ALERTS -> "ALERTS";
-                case HEADER, FOOTER, ROOM, SELECTED_AISLE -> throw new IllegalStateException("Panel provides its own title");
+                case HEADER, FOOTER, ROOM, SELECTED_AISLE, SELECTED_RACK -> throw new IllegalStateException("Panel provides its own title");
             };
             panelTitles.put(area, createLabel(area.name() + "Title", title, layout.titleBounds(area), font,
                     area == ALERTS ? sketch.height * .0141f : textSize * 1.12f,
@@ -165,10 +167,12 @@ public final class RuntimeView implements AutoCloseable {
         aisleNavigation.get(0).button().setClickListener(() -> changeAisle(-1));
         aisleNavigation.get(1).button().setClickListener(() -> changeAisle(1));
         layoutAisleControls();
-        rackPanel = new RackPanel(sketch, font, room, session, layout);
+        rackPanel = new RackPanel(sketch, headerFont, room, session);
         coolingPanel = new CoolingRoomPanel(sketch, font, session, layout);
         coolingPanel.setUnmappedFanCount(mapPanel.unmappedFanCount());
-        rackCoolingPanel = new RackCoolingPanel(sketch, font, session, room, layout);
+        tooltips = new TooltipOverlayController(sketch, overlays);
+        rackCoolingPanel = new RackCoolingPanel(sketch, session, room, tooltips);
+        input.registerLayer(new TooltipInputLayer(1000, tooltips));
         summaryPanel = new SummaryPanel(sketch, font, layout);
         trendsPanel = new TrendsPanel(sketch, font, layout, session);
         summaryPanel.refresh(session.snapshot().operationalSnapshot());
@@ -300,6 +304,7 @@ public final class RuntimeView implements AutoCloseable {
             case MouseEvent.RELEASE -> mouse.mouseReleased(x, y, button);
             case MouseEvent.MOVE -> mouse.mouseMoved(x, y, button);
             case MouseEvent.DRAG -> mouse.mouseDragged(x, y, button);
+            case MouseEvent.EXIT -> rackCoolingPanel.cancelPointer();
             case MouseEvent.WHEEL -> mouse.mouseWheel(x, y, button, event.getCount(), event.isShiftDown(), event.isControlDown());
         }
     }
@@ -391,10 +396,9 @@ public final class RuntimeView implements AutoCloseable {
             layoutAisleControls();
             operationRacks.setGeometry(aisle.perspective(layout, layoutWidth, layoutHeight));
             updateAisle();
-            rackPanel.resize(layout, layoutWidth, layoutHeight);
             coolingPanel.resize(layout, layoutWidth, layoutHeight);
             coolingPanel.setUnmappedFanCount(mapPanel.unmappedFanCount());
-            rackCoolingPanel.resize(layout, layoutWidth, layoutHeight);
+            rackCoolingPanel.resize();
             summaryPanel.resize(layout, layoutWidth, layoutHeight);
             trendsPanel.resize(layout, layoutWidth, layoutHeight);
         }
@@ -425,7 +429,7 @@ public final class RuntimeView implements AutoCloseable {
         sketch.rectMode(PApplet.CORNER);
         sketch.strokeWeight(1);
         for (var area : RuntimeLayout.Area.values()) {
-            if (area == HEADER || area == FOOTER || area == ROOM || area == SELECTED_AISLE) {
+            if (area == HEADER || area == FOOTER || area == ROOM || area == SELECTED_AISLE || area == SELECTED_RACK) {
                 continue;
             }
             var b = layout.resolve(area, sketch.width, sketch.height);
@@ -464,7 +468,7 @@ public final class RuntimeView implements AutoCloseable {
                 maximumRack, aisleHeader.maximumColor());
         operationStrip.draw(operation.strip());
         operationFooter.draw(operation);
-        if (!rackCoolingPanel.expanded()) rackPanel.draw();
+        rackPanel.draw(layout.resolve(SELECTED_RACK, layoutWidth, layoutHeight));
         rackCoolingPanel.draw();
         summaryPanel.draw();
         trendsPanel.draw();
@@ -475,6 +479,7 @@ public final class RuntimeView implements AutoCloseable {
 
     @Override public void close() {
         alertsPanel.close();
+        tooltips.dispose();
         notifications.dispose();
     }
 }

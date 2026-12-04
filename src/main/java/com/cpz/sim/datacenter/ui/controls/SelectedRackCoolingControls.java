@@ -1,6 +1,5 @@
 package com.cpz.sim.datacenter.ui.controls;
 
-import com.cpz.processing.controls.core.overlay.tooltip.Tooltip;
 import com.cpz.processing.controls.core.overlay.tooltip.TooltipArea;
 import com.cpz.processing.controls.core.overlay.tooltip.TooltipBounds;
 import com.cpz.processing.controls.core.overlay.tooltip.util.TooltipOverlayController;
@@ -10,7 +9,6 @@ import com.cpz.sim.datacenter.ui.simulation.SimulationContainer;
 import com.cpz.sim.datacenter.ui.ui.UiComponentContainer;
 import processing.core.PApplet;
 
-import java.util.Locale;
 import java.util.Optional;
 
 /** Projects rack cooling without calculating physics or changing recorded snapshots. */
@@ -28,12 +26,11 @@ public final class SelectedRackCoolingControls {
 
     /** Hover over the selected-rack illustration or its fan; both share one tooltip. */
     public void registerTooltips(PApplet sketch, TooltipOverlayController tooltips, float relativeTextSize) {
-        if (!Float.isFinite(relativeTextSize) || relativeTextSize <= 0)
-            throw new IllegalArgumentException("relative tooltip text size must be finite and positive");
+        RackCoolingTooltip.requireValidTextSize(relativeTextSize);
         var toggle = controls.toggles().get("tglSelectedRackCooling");
         if (toggle.getTooltip() == null) toggle.setTooltip("");
         var tooltip = toggle.getTooltip();
-        resizeTooltip = () -> resizeTooltip(tooltip, sketch.height, relativeTextSize);
+        resizeTooltip = () -> RackCoolingTooltip.resize(tooltip, sketch.height, relativeTextSize);
         refreshTooltipLayout();
         var area = new TooltipArea(() -> new TooltipBounds(
                 sketch.width * 0.707f, sketch.height * 0.149f,
@@ -68,22 +65,11 @@ public final class SelectedRackCoolingControls {
             toggle.setState(enabled ? 1 : 0);
             if (installed) {
                 var unit = definition.orElseThrow();
-                toggle.setTooltipText("INTERNAL RACK COOLING: " + (enabled ? "ON" : "OFF")
-                        + "\nHEAT REJECTION: " + unit.heatRejectionDestination()
-                        + "\n" + snapshot.map(value -> format("RACK AIR TEMP: %.1f°C", value.airTemperatureCelsius()))
-                                .orElse("RACK AIR TEMP: --")
-                        + "\n" + snapshot.map(value -> format("HEAT REMOVAL: %.2f kW", value.actualCoolingPowerWatts() / 1000))
-                                .orElse("HEAT REMOVAL: --")
-                        + "\n" + format("COOLING CAPACITY: %.2f kW", unit.ratedCoolingCapacityWatts() / 1000)
-                        + "\n" + format("ELECTRICAL INPUT: %.2f kW", system.orElseThrow().currentElectricalPowerWatts(unit.code()) / 1000));
+                toggle.setTooltipText(RackCoolingTooltip.text(unit, enabled,
+                        system.orElseThrow().currentElectricalPowerWatts(unit.code()), snapshot));
+                RackCoolingTooltip.fitText(toggle.getTooltip());
             } else toggle.setTooltipText("");
             toggle.getTooltip().setEnabled(installed);
-            if (installed) {
-                // The library tooltip uses a fixed minimum height; reserve space for all text lines.
-                var style = toggle.getTooltip().getStyleConfig();
-                style.setMinHeight(style.textPadding * 2
-                        + style.textSize * 1.5f * toggle.getTooltip().getText().lines().count());
-            }
         } finally {
             syncing = false;
         }
@@ -95,16 +81,5 @@ public final class SelectedRackCoolingControls {
         system().ifPresent(system -> system.findUnitForRack(displayedRack)
                 .ifPresent(unit -> system.setEnabled(unit.code(), state == 1)));
         update(displayedRack);
-    }
-
-    private static void resizeTooltip(Tooltip tooltip, int canvasHeight, float relativeTextSize) {
-        if (canvasHeight <= 0) return;
-        var style = tooltip.getStyleConfig();
-        style.setTextSize(relativeTextSize * canvasHeight);
-        style.setMinHeight(style.textPadding * 2 + style.textSize * 1.5f * tooltip.getText().lines().count());
-    }
-
-    private static String format(String format, double value) {
-        return String.format(Locale.ROOT, format, value);
     }
 }

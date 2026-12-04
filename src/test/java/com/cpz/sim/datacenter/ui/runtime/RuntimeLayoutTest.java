@@ -51,22 +51,19 @@ class RuntimeLayoutTest {
         assertEquals(a.x() / 1920, b.x() / 3000, .00001f);
     }
     @Test void selectedAisleMovesCloserToTheRoomWithoutChangingItsWidth() {
-        for (int[] size : new int[][]{{1920, 993}, {1600, 828}, {800, 800}}) {
-            int width = size[0], height = size[1];
+        // Aisle widths before the rack frame moved to its CLASSIC anchors.
+        for (float[] sample : new float[][]{{1920, 993, 473.533f}, {1600, 828, 394.600f}, {800, 800, 188.770f}}) {
+            int width = (int) sample[0], height = (int) sample[1];
             var layout = new RuntimeLayout(width, height);
             var room = layout.resolve(RuntimeLayout.Area.ROOM, width, height);
             var aisle = layout.resolve(RuntimeLayout.Area.SELECTED_AISLE, width, height);
-            var rack = layout.resolve(RuntimeLayout.Area.SELECTED_RACK, width, height);
             assertEquals(room.y(), aisle.y(), .001f);
             assertEquals(room.height(), aisle.height(), .001f);
             float shift = 9f / 1011 * height;
             float originalLeft = room.x() + room.width() + layout.spacing(height);
             assertEquals(originalLeft - shift, aisle.x(), .001f);
             assertTrue(aisle.x() > room.x() + room.width());
-            float originalWidth = rack.x() - layout.spacing(height) - originalLeft;
-            assertEquals(originalWidth * .946f, aisle.width(), .001f);
-            assertEquals(layout.spacing(height) + originalWidth * .054f + shift,
-                    rack.x() - aisle.x() - aisle.width(), .001f);
+            assertEquals(sample[2], aisle.width(), .02f);
         }
     }
     @Test void aisleChartAndPerspectiveKeepTheirPositionsWithinTheTranslatedPanel() {

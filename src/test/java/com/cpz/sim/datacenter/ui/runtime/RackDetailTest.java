@@ -69,25 +69,27 @@ class RackDetailTest {
         assertNotEquals(RackPanel.indicatorColor(new RackDetail.Row(location, alert.role(), cool, alert.energy(), alert.health()), range),
                 RackPanel.indicatorColor(new RackDetail.Row(location, alert.role(), hot, alert.energy(), alert.health()), range));
     }
-    @Test void panelGeometryFitsForDifferentSlotCountsAndSurfaces() {
-        for (int[] size : new int[][]{{1920,1011},{800,800}}) for (int count : new int[]{0,3,12}) {
-            var layout = new RuntimeLayout(size[0], size[1]); var g = RackPanel.geometry(layout, size[0], size[1], count);
-            var content = layout.contentBounds(RuntimeLayout.Area.SELECTED_RACK).resolve(size[0], size[1]);
-            var all = new ArrayList<com.cpz.processing.controls.controls.geometry.ControlBounds>(List.of(g.title(),g.summary(),g.columns(),g.legend())); all.addAll(g.rows());
-            for (var bounds : all) { var b = bounds.resolve(size[0], size[1]); assertTrue(b.x() >= content.x()-.01 && b.y() >= content.y()-.01 && b.x()+b.width() <= content.x()+content.width()+.01 && b.y()+b.height() <= content.y()+content.height()+.01); }
-            assertEquals(count, g.rows().size());
-            assertEquals(count, g.indicators().size());
+    @Test void rackFrameAlignsWithAisleAndSlotBandsFitDifferentCapacities() {
+        for (int[] size : new int[][]{{1920, 1080}, {1920, 1011}, {800, 800}}) {
+            var layout = new RuntimeLayout(size[0], size[1]);
+            var rack = layout.resolve(RuntimeLayout.Area.SELECTED_RACK, size[0], size[1]);
+            var aisle = layout.resolve(RuntimeLayout.Area.SELECTED_AISLE, size[0], size[1]);
+            assertEquals(aisle.y(), rack.y(), .001f);
+            assertEquals(aisle.height(), rack.height(), .001f);
+            assertTrue(rack.x() >= aisle.x() + aisle.width());
+            assertTrue(rack.x() + rack.width() <= size[0]);
+        }
+        assertEquals(161, RackPanel.rowBand(0, 12).top(), .01f);
+        assertEquals(65.026f, RackPanel.rowBand(1, 12).top() - RackPanel.rowBand(0, 12).top(), .01f);
+        for (int count : new int[]{1, 3, 12, 24}) {
+            float end = 161;
             for (int i = 0; i < count; i++) {
-                var row = g.rows().get(i).resolve(size[0], size[1]); var indicator = g.indicators().get(i).resolve(size[0], size[1]);
-                assertTrue(indicator.x() >= content.x()-.01 && indicator.y() >= row.y()-.01);
-                assertTrue(indicator.x()+indicator.width() <= row.x()+.01 && indicator.y()+indicator.height() <= row.y()+row.height()+.01);
-                assertTrue(row.x()+row.width() <= content.x()+content.width()+.01);
+                var band = RackPanel.rowBand(i, count);
+                assertTrue(band.top() >= end);
+                assertTrue(band.height() > 0);
+                end = band.top() + band.height();
             }
-            var ordered = new ArrayList<com.cpz.processing.controls.controls.geometry.ControlBounds>(List.of(g.title(),g.summary(),g.columns())); ordered.addAll(g.rows()); ordered.add(g.legend());
-            for (int i = 1; i < ordered.size(); i++) {
-                var previous = ordered.get(i-1).resolve(size[0], size[1]); var next = ordered.get(i).resolve(size[0], size[1]);
-                assertTrue(previous.y()+previous.height() <= next.y()+.01);
-            }
+            assertEquals(936, end, .01f);
         }
     }
     @Test void provenanceReportsSimulatedInputsAndGranularity() throws Exception {
@@ -139,30 +141,5 @@ class RackDetailTest {
         var c02 = second.rows().stream().filter(row -> row.location().slot().equals("S01")).findFirst().orElseThrow();
         assertEquals(ServerRole.GENERAL_PURPOSE, c01.role()); assertEquals(ServerRole.AI, c02.role());
         assertNotEquals(c01.energy().utilization(), c02.energy().utilization());
-        var sketch = new processing.core.PApplet(); sketch.width = 1920; sketch.height = 1011;
-        long tick = session.snapshot().tickIndex();
-        var panel = new RackPanel(sketch, null, room, session, new RuntimeLayout(sketch.width, sketch.height));
-        var rowsField = RackPanel.class.getDeclaredField("rows"); rowsField.setAccessible(true);
-        var indicatorsField = RackPanel.class.getDeclaredField("indicators"); indicatorsField.setAccessible(true);
-        room.select(b.location()); panel.refresh(); assertEquals(12, ((List<?>) rowsField.get(panel)).size());
-        var labels = (List<?>) rowsField.get(panel); var indicators = (List<?>) indicatorsField.get(panel);
-        assertEquals(12, indicators.size());
-        var indicator = (com.cpz.processing.controls.controls.indicator.Indicator) indicators.get(0);
-        var label = (com.cpz.processing.controls.controls.label.Label) labels.get(0);
-        assertEquals(com.cpz.sim.datacenter.ui.util.Constants.COLOR_WHITE_LABEL, label.getTextColor());
-        session.step(); panel.refresh();
-        assertSame(indicator, ((List<?>) indicatorsField.get(panel)).get(0));
-        assertEquals(RackPanel.indicatorColor(RackDetail.project(b, session.serverRoles(), session.snapshot()).rows().getFirst(), session.range()), indicator.getOnColor());
-        for (Object item : (List<?>) rowsField.get(panel)) assertEquals(com.cpz.sim.datacenter.ui.util.Constants.COLOR_WHITE_LABEL, ((com.cpz.processing.controls.controls.label.Label)item).getTextColor());
-        sketch.width = 800; sketch.height = 800;
-        var resizedLayout = new RuntimeLayout(800, 800); panel.resize(resizedLayout, 800, 800);
-        var actual = indicator.getTooltipBounds(); var expected = RackPanel.geometry(resizedLayout, 800, 800, 12).indicators().getFirst().resolve(800, 800);
-        assertEquals(expected.x(), actual.x(), .001f); assertEquals(expected.y(), actual.y(), .001f);
-        tick = session.snapshot().tickIndex();
-        room.select(a.location()); panel.refresh(); assertEquals(3, ((List<?>) rowsField.get(panel)).size());
-        assertEquals(3, ((List<?>) indicatorsField.get(panel)).size());
-        room.clearSelection(); panel.refresh(); assertEquals(0, ((List<?>) rowsField.get(panel)).size());
-        assertEquals(0, ((List<?>) indicatorsField.get(panel)).size());
-        assertEquals(tick, session.snapshot().tickIndex());
     }
 }
