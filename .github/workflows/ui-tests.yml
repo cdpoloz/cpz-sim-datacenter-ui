@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: cdpoloz/cpz-sim-datacenter
-          ref: fba897221a25ada207fba6ba7cebad23f090d97c
+          ref: 2f7caeea9cebcab1d79d0f718795f8e9fdeecfbf
           path: cpz-sim-datacenter
           persist-credentials: false
       - uses: actions/setup-java@v4

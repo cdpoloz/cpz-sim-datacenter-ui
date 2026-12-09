@@ -8,6 +8,7 @@ import com.cpz.sim.datacenter.cooling.CoolingSnapshotCoordinator;
 import com.cpz.sim.datacenter.cooling.DatacenterCoolingTickInputProvider;
 import com.cpz.sim.datacenter.factory.CoolingConfigurationFactory;
 import com.cpz.sim.datacenter.factory.DatacenterFactory;
+import com.cpz.sim.datacenter.factory.PowerInputSourceFactory;
 import com.cpz.sim.datacenter.factory.TemperatureSystemOptionsFactory;
 import com.cpz.sim.datacenter.factory.WorkloadFactorProviderFactory;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistory;
@@ -175,7 +176,9 @@ public class SimulationManager extends ApplicationComponent implements Initializ
     }
 
     private void initializePowerDrivenInput(FractalNoise fractalNoise) {
-        ServerPowerInputSource powerInputSource = new NoiseServerPowerInputSource(fractalNoise, 0.001, 0.20, 0.85);
+        ServerPowerInputSource powerInputSource = new PowerInputSourceFactory().create(
+                simulationContainer.datacenterDefinition(), simulationContainer.datacenter(),
+                fractalNoise, 0.001, 0.20, 0.85);
         simulationContainer.setPowerInputSource(powerInputSource);
     }
 

@@ -22,6 +22,23 @@ This repository consumes `cpz-sim-foundation`, `cpz-sim-runtime`, and `cpz-sim-d
 
 In legacy utilization mode the order is workload, power consumption, cooling snapshot update, temperature, health, then energy consumption. `SimulationThermalPipeline` selects this route or the coupled route. In temperature-driven mode observed rack/aisle input is followed by cooling diagnostics, health and energy, without a power-based thermal overwrite. Later stages consume state produced earlier in the same simulation tick, so this ordering must not be changed casually.
 
+### Interactive power input by rack
+
+In an installation JSON selected with `-Dsimulation.datacenter.config`, set
+`"dataInputMode": "POWER_DRIVEN"` and `"powerInputGranularity": "RACK"`. Both
+CLASSIC and RUNTIME ask the backend factory for the configured source. With
+`RACK`, it generates one synthetic rack total in watts per active rack and tick,
+then distributes it among online servers by dynamic power range, subject to
+each server's maximum. The backend clears the cached allocations when the
+engine resets. Snapshots report effective server power, including thermal
+protection or standby where applicable.
+
+Check that the header displays `POWER DRIVEN - RACK` and the selected rack marks
+per-slot power as inferred. Use the same configuration and tick to compare
+rack and slot values in CLASSIC and RUNTIME. Select `SERVER` to generate
+power individually using the existing seeded noise. Electrical dataset replay
+continues to require `SERVER` granularity.
+
 ## Time and stepping
 
 The backend `SimulationClock` advances one simulated minute per `SimulationEngine.step()`. The UI's `Timer` decides how often a step occurs in wall-clock milliseconds. It is polled from Processing's `draw()` loop rather than running the backend on another thread.

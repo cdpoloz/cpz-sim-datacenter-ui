@@ -73,7 +73,7 @@ public final class RuntimeSession {
         ServerPowerInputSource power = null;
         switch (definition.dataInputMode()) {
             case UTILIZATION_DRIVEN -> workload = new ScaledWorkloadSource(new NoiseWorkloadSource(noise, .001, .2f, .9f), new WorkloadFactorProviderFactory().create(definition));
-            case POWER_DRIVEN -> power = new NoiseServerPowerInputSource(noise, .001, .20, .85);
+            case POWER_DRIVEN -> power = new PowerInputSourceFactory().create(definition, dc, noise, .001, .20, .85);
             case TEMPERATURE_DRIVEN -> { }
         }
         engine = new SimulationEngine(new SimulationClock(Duration.ofMinutes(1)));

@@ -1,6 +1,5 @@
 package com.cpz.sim.datacenter.ui.ui;
 
-import com.cpz.processing.controls.controls.label.Label;
 import com.cpz.processing.controls.core.overlay.OverlayManager;
 import com.cpz.processing.controls.core.overlay.notification.NotificationManager;
 import com.cpz.processing.controls.core.overlay.notification.NotificationSeverity;
@@ -12,12 +11,8 @@ import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.sim.datacenter.model.ThermalProtectionState;
 import com.cpz.sim.datacenter.snapshot.HealthSnapshot;
 import com.cpz.sim.datacenter.snapshot.ServerHealthSnapshot;
-import com.cpz.sim.datacenter.ui.app.ApplicationContext;
-import com.cpz.sim.datacenter.ui.main.Launcher;
-import com.cpz.sim.datacenter.ui.main.Sketch;
 import com.cpz.sim.datacenter.ui.runtime.RuntimeSession;
 import com.cpz.sim.datacenter.ui.simulation.SimulationContainer;
-import com.cpz.sim.datacenter.ui.simulation.SimulationManager;
 import com.cpz.sim.foundation.time.SimulationTick;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,7 +23,6 @@ import processing.core.PApplet;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
@@ -62,7 +56,7 @@ class ThermalAlertParityTest {
         setThresholdAt(properties, "critical-recovery-threshold", source, CRITICAL_RECOVERY);
 
         var classic = new SimulationContainer();
-        var classicManager = startClassic(classic, configuration, properties);
+        var classicManager = ClassicSimulationFixture.start(classic, configuration, properties);
         var runtimeDefinition = new JsonDatacenterConfigLoader().load(configuration);
         var runtime = new RuntimeSession(runtimeDefinition, properties);
         var classicNotifications = new NotificationManager(new PApplet(), new OverlayManager());
@@ -122,37 +116,6 @@ class ThermalAlertParityTest {
         Path configuration = directory.resolve("temperature-driven.json");
         mapper.writeValue(configuration.toFile(), root);
         return configuration;
-    }
-
-    private static SimulationManager startClassic(SimulationContainer classic, Path configuration, Properties properties) {
-        var sketch = new Sketch() {
-            @Override
-            public String dataPath(String path) {
-                return Path.of("data", path).toAbsolutePath().toString();
-            }
-        };
-        var controls = new UiComponentContainer();
-        controls.setLabels(Map.of("lblSimulationValue", new Label(sketch, "lblSimulationValue", "", 0, 0, 1, 1)));
-        controls.setButtonsPlay(Map.of());
-        var manager = new SimulationManager(new ApplicationContext(sketch), classic, controls);
-        var original = new Properties();
-        original.putAll(Launcher.PROPS);
-        String configurationKey = "simulation.datacenter.config";
-        String originalConfiguration = System.getProperty(configurationKey);
-        try {
-            Launcher.PROPS.clear();
-            Launcher.PROPS.putAll(properties);
-            System.setProperty(configurationKey, configuration.toString());
-            manager.initialize();
-            manager.initializeInitialSimulationState();
-            manager.updateSnapshots();
-            return manager;
-        } finally {
-            Launcher.PROPS.clear();
-            Launcher.PROPS.putAll(original);
-            if (originalConfiguration == null) System.clearProperty(configurationKey);
-            else System.setProperty(configurationKey, originalConfiguration);
-        }
     }
 
     private static ServerHealthSnapshot serverAt(HealthSnapshot snapshot) {
