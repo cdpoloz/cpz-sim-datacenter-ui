@@ -12,7 +12,11 @@ public final class RuntimeLayout {
     private static final float GAP = .016f;
     // CLASSIC's room inset leaves clearance inside the outer frame (x ≈ 87 and 3754).
     private static final float BODY_INSET = 108f / 3840;
-    private static final float BODY_BOTTOM = .900f;
+    // Design-space bounds from the alpha extent, dividers and frames of ui_backgroundOverview.png.
+    static final int LOWER_TOP = 1275, LOWER_BOTTOM = 1785;
+    static final int OVERVIEW_LEFT = 108, OVERVIEW_RIGHT = 1745;
+    private static final int TRENDS_LEFT = 1758, TRENDS_RIGHT = 3058;
+    private static final int ALERTS_LEFT = 3074, ALERTS_RIGHT = 3679;
     // The Inkscape frame starts 9 px farther left at a canvas height of 1011 px.
     private static final float AISLE_LEFT_SHIFT = 9f / 1011;
     // The Inkscape frame is about 945 design units wide in the original 1000-unit slot.
@@ -35,9 +39,6 @@ public final class RuntimeLayout {
         float row = usable - 2 * GAP;
         float headerWidth = Math.min(usable, 1f);
         float headerLeft = (aspect - headerWidth) / 2;
-        float available = 1 - 5 * GAP;
-        float hh = available * .09f, mh = available * .59f;
-        float mainY = 2 * GAP + hh, lowerY = mainY + mh + GAP;
         put(Area.HEADER, headerLeft, GAP, headerWidth, 130f / 1986 - GAP, aspect);
         areas.put(Area.ROOM, RoomMapArtwork.panelBounds(aspect));
         titles.put(Area.ROOM, RoomMapArtwork.bounds(aspect, 137, 173, 1675, 226));
@@ -55,10 +56,15 @@ public final class RuntimeLayout {
         float rackGridTop = SelectedAisleHeader.rackGridTop(room.y(), room.height());
         contents.put(Area.SELECTED_AISLE, relative(aisleLeft + GAP, rackGridTop,
                 aisleWidth - 2 * GAP, room.y() + room.height() - GAP - rackGridTop, aspect));
-        float lh = BODY_BOTTOM - lowerY;
-        put(Area.SUMMARY, left, lowerY, row * .32f, lh, aspect);
-        put(Area.TRENDS, left + row * .32f + GAP, lowerY, row * .42f, lh, aspect);
-        put(Area.ALERTS, left + row * .74f + 2 * GAP, lowerY, row * .26f, lh, aspect);
+        areas.put(Area.SUMMARY, RoomMapArtwork.bounds(aspect, OVERVIEW_LEFT, LOWER_TOP, OVERVIEW_RIGHT, LOWER_BOTTOM));
+        areas.put(Area.TRENDS, RoomMapArtwork.bounds(aspect, TRENDS_LEFT, LOWER_TOP, TRENDS_RIGHT, LOWER_BOTTOM));
+        areas.put(Area.ALERTS, RoomMapArtwork.bounds(aspect, ALERTS_LEFT, LOWER_TOP, ALERTS_RIGHT, LOWER_BOTTOM));
+        titles.put(Area.SUMMARY, RoomMapArtwork.bounds(aspect, 194, 1305, OVERVIEW_RIGHT - 1, 1351));
+        contents.put(Area.SUMMARY, RoomMapArtwork.bounds(aspect, 136, 1374, OVERVIEW_RIGHT - 1, 1762));
+        titles.put(Area.TRENDS, RoomMapArtwork.bounds(aspect, 1813, 1305, 3040, 1351));
+        titles.put(Area.ALERTS, RoomMapArtwork.bounds(aspect, 3126, 1305, 3661, 1351));
+        contents.put(Area.TRENDS, RoomMapArtwork.bounds(aspect, 1792, 1396, 3024, 1738));
+        contents.put(Area.ALERTS, RoomMapArtwork.bounds(aspect, 3104, 1396, 3649, 1738));
         // Full-canvas footer artwork: normalized bounds from ui.svg/footerFondo.
         put(Area.FOOTER, .032f * aspect, .913f, .936f * aspect, .070f, aspect);
         contents.put(Area.FOOTER, ControlBounds.relative(.853f, .921f, .110f * aspect, .052f));
@@ -85,6 +91,10 @@ public final class RuntimeLayout {
         float y = index == 0 ? .9471873112f : .9461797583f;
         float size = (index == 0 ? 50f : 46f) * Math.min(width / 3840f, height / 1986f);
         return ControlBounds.relative(x[index], y, size / height, size / height);
+    }
+
+    static float lowerControlScale(float width, float height) {
+        return Math.min(1f, (width / height) / (1920f / 1014f));
     }
 
     public float spacing(float height) { return GAP * height; }

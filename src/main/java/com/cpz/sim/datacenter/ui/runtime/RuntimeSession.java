@@ -11,6 +11,7 @@ import com.cpz.sim.datacenter.temperature.*;
 import com.cpz.sim.datacenter.ui.simulation.*;
 import com.cpz.sim.datacenter.ui.controls.RackCoolingTooltip;
 import com.cpz.sim.datacenter.ui.ui.MetricPresentation;
+import com.cpz.sim.datacenter.ui.ui.UiFormatContainer;
 import com.cpz.sim.datacenter.workload.*;
 import com.cpz.sim.datacenter.cooling.CoolingUnitType;
 import com.cpz.sim.datacenter.cooling.RackCoolingUnitDefinition;
@@ -31,6 +32,7 @@ public final class RuntimeSession {
     private final String percentageFormat;
     private final String airflowFormat;
     private final String powerKwFormat;
+    private final UiFormatContainer overviewFormats = new UiFormatContainer();
     private final double temperatureWarning;
     private final float rackCoolingTooltipTextSize;
     private final Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles;
@@ -48,6 +50,10 @@ public final class RuntimeSession {
         temperatureFormat = Objects.requireNonNull(props.getProperty("number.format.temperature"), "number.format.temperature");
         percentageFormat = props.getProperty("number.format.percentage", "%.0f%%");
         powerKwFormat = props.getProperty("number.format.power.kw", "%.2fkW");
+        overviewFormats.setTemperature(temperatureFormat);
+        overviewFormats.setPercentage(percentageFormat);
+        overviewFormats.setPowerKw(powerKwFormat);
+        overviewFormats.setPowerMw(props.getProperty("number.format.power.mw", "%.2fMW"));
         temperatureWarning = Double.parseDouble(props.getProperty("simulation.health.temperature.warning-threshold-celsius", "65"));
         airflowFormat = props.getProperty("number.format.airflow", "%.1f / %.1f m³/s");
         var dc = new DatacenterFactory().create(definition);
@@ -101,6 +107,7 @@ public final class RuntimeSession {
     String formatPercentage(double fraction) { return String.format(Locale.ROOT, percentageFormat, fraction * 100); }
     String formatAirflow(double supply, double exhaust) { return String.format(Locale.ROOT, airflowFormat, supply, exhaust); }
     Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles() { return serverRoles; }
+    UiFormatContainer overviewFormats() { return overviewFormats; }
     DatacenterDefinition definition() { return definition; }
     List<Unit> coolingUnits() { return coolingUnits; }
     List<com.cpz.sim.datacenter.cooling.CoolingZoneDefinition> coolingZones() { return cooling.configuration().zones(); }

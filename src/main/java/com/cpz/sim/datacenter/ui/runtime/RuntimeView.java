@@ -44,6 +44,7 @@ import processing.event.KeyEvent;
 import processing.event.MouseEvent;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -64,6 +65,7 @@ public final class RuntimeView implements AutoCloseable {
     private final PImage canvasBackground;
     private final HeaderBackground headerBackground;
     private final PImage footerBackground;
+    private final PImage lowerBackground;
     private RuntimeLayout layout;
     private int layoutWidth, layoutHeight;
     private final Map<RuntimeLayout.Area, Label> panelTitles = new EnumMap<>(RuntimeLayout.Area.class);
@@ -81,7 +83,7 @@ public final class RuntimeView implements AutoCloseable {
     private final RackPanel rackPanel;
     private final CoolingRoomPanel coolingPanel;
     private final RackCoolingPanel rackCoolingPanel;
-    private final SummaryPanel summaryPanel;
+    private final GlobalOverviewPanel overviewPanel;
     private final TrendsPanel trendsPanel;
     private final InputManager input = new InputManager();
     private final MouseInputDispatcher mouse = new MouseInputDispatcher(input);
@@ -112,6 +114,7 @@ public final class RuntimeView implements AutoCloseable {
         this.canvasBackground = sketch.loadImage("data/img/ui_background.png");
         this.headerBackground = new HeaderBackground(sketch);
         this.footerBackground = sketch.loadImage("data/img/ui_backgroundFooter.png");
+        this.lowerBackground = loadLowerBackground(sketch);
         this.room = room;
         this.aisle = new AisleSelection(room, SelectedAisleConfig.load(sketch));
         this.session = session;
@@ -122,6 +125,7 @@ public final class RuntimeView implements AutoCloseable {
         var labelCodes = new HashSet<>(Set.of("lblTitle", "lblDataInputMode", "lblDate", "lblTime",
                 "lblSimulationTime", "lblSimulation", "lblSimulationValue"));
         labelCodes.addAll(SelectedAisleFooter.LABEL_CODES);
+        labelCodes.addAll(GlobalOverviewPanel.labelCodes());
         var sharedLabels = SharedLabels.load(sketch, "data/config/labels.json", labelCodes);
         headerTitle = sharedLabels.get("lblTitle");
         headerFont = ResourceManager.createDefaultFont(sketch);
@@ -138,19 +142,10 @@ public final class RuntimeView implements AutoCloseable {
         wallClock = new WallClockLabels(dateLabel, timeLabel);
         footerLabel = sharedLabels.get("lblSimulation");
         footerValueLabel = sharedLabels.get("lblSimulationValue");
-        float textSize = sketch.height * .018f;
-        for (var area : RuntimeLayout.Area.values()) {
-            if (area == HEADER || area == FOOTER || area == ROOM || area == SELECTED_AISLE || area == SELECTED_RACK) continue;
-            String title = switch (area) {
-                case SUMMARY -> "GLOBAL OVERVIEW";
-                case TRENDS -> "TRENDS";
-                case ALERTS -> "ALERTS";
-                case HEADER, FOOTER, ROOM, SELECTED_AISLE, SELECTED_RACK -> throw new IllegalStateException("Panel provides its own title");
-            };
-            panelTitles.put(area, createLabel(area.name() + "Title", title, layout.titleBounds(area), font,
-                    area == ALERTS ? sketch.height * .0141f : textSize * 1.12f,
-                    area == ALERTS ? COLOR_WHITE_LABEL : COLOR_BLUE_LABEL, HorizontalAlign.START));
-        }
+        panelTitles.put(TRENDS, createLabel("TRENDSTitle", "TRENDS", layout.titleBounds(TRENDS), font,
+                sketch.height * .0141f, COLOR_WHITE_LABEL, HorizontalAlign.START));
+        panelTitles.put(ALERTS, createLabel("ALERTSTitle", "ALERTS", layout.titleBounds(ALERTS), font,
+                sketch.height * .0141f, COLOR_WHITE_LABEL, HorizontalAlign.START));
         notifications = new NotificationManager(sketch, overlays);
         NotificationConfigLoader.apply(sketch, "data/config/notifications.json", notifications);
         alertNotifier = new SimulationAlertNotifier(notifications, session.definition().alertPolicy());
@@ -173,9 +168,8 @@ public final class RuntimeView implements AutoCloseable {
         tooltips = new TooltipOverlayController(sketch, overlays);
         rackCoolingPanel = new RackCoolingPanel(sketch, session, room, tooltips);
         input.registerLayer(new TooltipInputLayer(1000, tooltips));
-        summaryPanel = new SummaryPanel(sketch, font, layout);
+        overviewPanel = new GlobalOverviewPanel(sketch, headerFont, session, sharedLabels);
         trendsPanel = new TrendsPanel(sketch, font, layout, session);
-        summaryPanel.refresh(session.snapshot().operationalSnapshot());
         Button play = new Button(sketch, "", playbackBounds(0));
         play.setStyle(new PlaybackButtonStyle(sketch, clock));
         var speedConfig = JsonConfigSupport.loadRequiredObject(sketch, SPEED_BUTTONS_CONFIG, "speed buttons");
@@ -196,6 +190,19 @@ public final class RuntimeView implements AutoCloseable {
         updateStatus();
         mapPanel.refresh();
         select(room.initialRack());
+    }
+
+    private static PImage loadLowerBackground(PApplet sketch) {
+        var image = sketch.loadImage("data/img/ui_backgroundOverview.png");
+        image.loadPixels();
+        // Clear the baked CLASSIC chart guides and swatches inside Trends. The runtime chart draws its own.
+        int fill = image.pixels[1420 * image.width + 1800];
+        for (int y = 1424; y < 1744; y++) {
+            int row = y * image.width;
+            Arrays.fill(image.pixels, row + 1835, row + 3026, fill);
+        }
+        image.updatePixels();
+        return image;
     }
 
     private List<AisleNavigationButton> loadAisleNavigation() {
@@ -292,6 +299,7 @@ public final class RuntimeView implements AutoCloseable {
     private void refreshSelection() {
         operationRacks.setGeometry(aisle.perspective(layout, layoutWidth, layoutHeight));
         updateAisle();
+        overviewPanel.invalidateGraphRange(room.selected());
         rackPanel.refresh();
         rackCoolingPanel.refresh();
     }
@@ -399,7 +407,8 @@ public final class RuntimeView implements AutoCloseable {
             coolingPanel.resize(layout, layoutWidth, layoutHeight);
             coolingPanel.setUnmappedFanCount(mapPanel.unmappedFanCount());
             rackCoolingPanel.resize();
-            summaryPanel.resize(layout, layoutWidth, layoutHeight);
+            overviewPanel.resize();
+            overviewPanel.invalidateGraphRange(room.selected());
             trendsPanel.resize(layout, layoutWidth, layoutHeight);
         }
     }
@@ -415,7 +424,8 @@ public final class RuntimeView implements AutoCloseable {
             updateAisle();
             rackPanel.refresh();
             rackCoolingPanel.refresh();
-            summaryPanel.refresh(session.snapshot().operationalSnapshot());
+            overviewPanel.refresh();
+            overviewPanel.invalidateGraphRange(room.selected());
         } else if (displayedRunning != clock.running() || displayedFactor != clock.factor()) {
             updateStatus();
         }
@@ -426,23 +436,9 @@ public final class RuntimeView implements AutoCloseable {
         sketch.image(canvasBackground, 0, 0, sketch.width, sketch.height);
         sketch.popStyle();
         sketch.pushStyle();
-        sketch.rectMode(PApplet.CORNER);
-        sketch.strokeWeight(1);
-        for (var area : RuntimeLayout.Area.values()) {
-            if (area == HEADER || area == FOOTER || area == ROOM || area == SELECTED_AISLE || area == SELECTED_RACK) {
-                continue;
-            }
-            var b = layout.resolve(area, sketch.width, sketch.height);
-            sketch.fill(COLOR_EMPTY_RACK);
-            sketch.stroke(COLOR_SLOT_OFF);
-            sketch.rect(b.x(), b.y(), b.width(), b.height(), layout.spacing(sketch.height) * .4f);
-            float y = b.y() + layout.spacing(sketch.height) * 2.8f;
-            sketch.line(b.x() + layout.spacing(sketch.height), y, b.x() + b.width() - layout.spacing(sketch.height), y);
-        }
-        sketch.popStyle();
-        sketch.pushStyle();
         sketch.imageMode(PApplet.CORNER);
         sketch.noTint();
+        sketch.image(lowerBackground, 0, 0, sketch.width, sketch.height);
         headerBackground.draw();
         sketch.image(footerBackground, 0, 0, sketch.width, sketch.height);
         sketch.popStyle();
@@ -470,7 +466,7 @@ public final class RuntimeView implements AutoCloseable {
         operationFooter.draw(operation);
         rackPanel.draw(layout.resolve(SELECTED_RACK, layoutWidth, layoutHeight));
         rackCoolingPanel.draw();
-        summaryPanel.draw();
+        overviewPanel.draw(layout);
         trendsPanel.draw();
         playback.forEach(Button::draw);
         alertsPanel.drawTrigger();

@@ -299,10 +299,12 @@ The graph projects at most the latest 120 snapshots and rebuilds on tick,
 selection or view changes. The recorder's existing history is unbounded; no
 additional unbounded history is introduced. Missing values break the lines.
 
-The classic HVAC percentage derives from UI sums, and the selected rack's
-hottest server is also computed in the classic UI; neither has an equivalent
-aggregate in the current operational rack snapshot, so neither is substituted
-or recalculated here. The shared fixed-size window decision remains in force.
+Global Overview now uses the backend's global thermal cooling capacity
+utilization for the HVAC LOAD card and its history curve in both UI modes.
+It includes room and rack cooling. When both captures are absent, the card
+shows `--` and the curve has a gap. A present zero is shown as `0%`.
+The selected rack's hottest individual server remains a separate display
+metric. The shared fixed-size window decision remains in force.
 Oracle JDK 27/release 26: `mvn test` passed 72 tests, and IntelliJ reported no
 errors in the modified runtime classes. Carlos visually approved all four trend
 views. Alerts, equivalence and the ΔT interpretation review remain open;

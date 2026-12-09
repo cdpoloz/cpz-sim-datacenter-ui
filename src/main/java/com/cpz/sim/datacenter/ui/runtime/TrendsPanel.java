@@ -33,7 +33,7 @@ final class TrendsPanel {
         mode = new Button(sketch, "Next chart ›", buttonBounds(layout, sketch.width, sketch.height));
         var style = new ButtonStyleConfig(); style.font = font; style.fillOverride = 0xff30363d;
         style.strokeOverride = 0xff82909b; style.textOverride = 0xffeeeeee;
-        mode.setStyle(new DefaultButtonStyle(style)); mode.setTextSize(ControlMeasure.relative(.012f));
+        mode.setStyle(new DefaultButtonStyle(style)); sizeButtonText();
         mode.setClickListener(() -> { view = TrendData.View.values()[(view.ordinal() + 1) % TrendData.View.values().length]; rebuild(); });
     }
     static ControlBounds buttonBounds(RuntimeLayout layout, int width, int height) {
@@ -41,7 +41,15 @@ final class TrendsPanel {
         return ControlBounds.relative((b.x() + b.width() * .84f) / width, (b.y() + b.height() * .09f) / height,
                 b.width() * .30f / height, b.height() * .17f / height);
     }
-    void resize(RuntimeLayout layout, int width, int height) { this.layout = layout; mode.setBounds(buttonBounds(layout, width, height)); }
+    void resize(RuntimeLayout layout, int width, int height) {
+        this.layout = layout;
+        mode.setBounds(buttonBounds(layout, width, height));
+        sizeButtonText();
+    }
+
+    private void sizeButtonText() {
+        mode.setTextSize(ControlMeasure.relative(.012f * RuntimeLayout.lowerControlScale(sketch.width, sketch.height)));
+    }
     void pointer(PointerEvent event) { mode.handlePointerEvent(event); }
     void refresh(String selectedAisle) {
         long tick = session.snapshot().tickIndex();
@@ -59,7 +67,7 @@ final class TrendsPanel {
         var b = layout.contentBounds(RuntimeLayout.Area.TRENDS).resolve(sketch.width, sketch.height);
         float x = b.x(), y = b.y(), w = b.width(), h = b.height();
         float left = x + w * .11f, right = x + w * .98f, top = y + h * .40f, bottom = y + h * .84f;
-        sketch.pushStyle(); if (font != null) sketch.textFont(font); sketch.textSize(sketch.height * .012f);
+        sketch.pushStyle(); if (font != null) sketch.textFont(font); sketch.textSize(sketch.height * .012f * RuntimeLayout.lowerControlScale(sketch.width, sketch.height));
         sketch.textAlign(PApplet.LEFT, PApplet.TOP); sketch.fill(0xffeeeeee);
         String title = switch (view) {
             case TEMPERATURE -> "Temperature · °C";
@@ -77,7 +85,7 @@ final class TrendsPanel {
         float legendX = x;
         for (int i = 0; i < legends.length; i++) {
             sketch.fill(COLORS[i]); String legend = "● " + legends[i]; sketch.text(legend, legendX, y + h * .22f);
-            legendX += sketch.textWidth(legend) + sketch.height * .014f;
+            legendX += sketch.textWidth(legend) + sketch.height * .014f * RuntimeLayout.lowerControlScale(sketch.width, sketch.height);
         }
         sketch.stroke(0xff82909b); sketch.noFill(); sketch.rectMode(PApplet.CORNERS); sketch.rect(left, top, right, bottom);
         sketch.fill(0xffeeeeee); sketch.textAlign(PApplet.RIGHT, PApplet.CENTER);

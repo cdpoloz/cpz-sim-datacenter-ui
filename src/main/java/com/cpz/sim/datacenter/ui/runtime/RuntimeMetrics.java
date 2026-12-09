@@ -17,23 +17,4 @@ final class RuntimeMetrics {
                 .map(s -> s.aggregateZones(aisle.code(), codes));
         return new AisleCooling(codes, group);
     }
-    record Summary(String left, String right) { }
-    static Summary summary(DatacenterOperationalSnapshot s) {
-        if (s == null) return new Summary("Last tick\nNo data", "");
-        boolean online = s.hasOnlineServers();
-        String hottest = online && s.hottestRackLocation().isPresent()
-                ? s.hottestRackLocation().map(r -> r.column()+"/"+r.rackCode().value()).orElse("--") + "  " + number(s.hottestRackAverageTemperatureCelsius(), "%.1f°C") : "--";
-        String left = "Last tick\nRoom air temp: " + number(s.roomAirTemperatureCelsius(), "%.1f°C")
-                + "\nOnline avg temp: " + (online ? number(s.averageOnlineServerTemperatureCelsius(), "%.1f°C") : "--")
-                + "\nHottest rack (avg):\n" + hottest;
-        String right = "Online IT load: " + (online ? percent(s.totalItUtilization()) : "--")
-                + "\nIT power: " + kw(s.currentItPowerWatts())
-                + "\nCooling power: " + (s.hasCoolingData() ? kw(s.coolingPowerWatts()) : "--")
-                + "\nTotal power: " + (s.hasFacilityPowerData() ? kw(s.totalFacilityPowerWatts()) : "--")
-                + "\nPUE: " + (s.hasPue() ? number(s.pue(), "%.2f") : "--");
-        return new Summary(left, right);
-    }
-    private static String kw(double watts) { return number(watts/1000, "%.2f kW"); }
-    private static String percent(double value) { return number(value*100, "%.0f%%"); }
-    private static String number(double value, String format) { return Double.isFinite(value) ? String.format(Locale.ROOT, format, value) : "--"; }
 }

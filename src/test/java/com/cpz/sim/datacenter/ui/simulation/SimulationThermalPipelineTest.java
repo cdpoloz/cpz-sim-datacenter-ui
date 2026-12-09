@@ -325,7 +325,7 @@ class SimulationThermalPipelineTest {
         formats.setPercentage("%.1f%%");
         var overview = new GlobalOverviewUpdater(null, simulation, controls, formats, null);
         overview.update();
-        assertEquals(String.format(Locale.ROOT, "%.1f%%", thermal.actualCoolingPowerWatts() / 4000 * 100),
+        assertEquals(String.format(Locale.ROOT, "%.1f%%", first.globalCoolingCapacityUtilization().orElseThrow() * 100),
                 controls.labels().get("lblRoomHvacLoadValue").getText());
         assertNotEquals(first.operationalSnapshot().averageOnlineServerTemperatureCelsius(), thermal.airTemperatureCelsius());
         toggle.setState(0);
@@ -342,6 +342,10 @@ class SimulationThermalPipelineTest {
         assertTrue(thermal.equipment().enabled(), "history remains immutable after an operator command");
         assertEquals(first.facilityEnergySnapshot(), f.pipeline.coupledThermalSnapshot().orElseThrow().facilityEnergySnapshot());
         assertEquals(1, f.recorder.history().size());
+        overview.update();
+        assertEquals(String.format(Locale.ROOT, "%.1f%%",
+                        f.recorder.history().latest().orElseThrow().globalCoolingCapacityUtilization().orElseThrow() * 100),
+                controls.labels().get("lblRoomHvacLoadValue").getText());
         var off = f.step();
         simulation.setOperationalSnapshot(off.operationalSnapshot());
         panel.update(rack);
