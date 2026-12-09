@@ -2,12 +2,12 @@ package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.factory.*;
-import com.cpz.sim.datacenter.health.*;
 import com.cpz.sim.datacenter.history.*;
 import com.cpz.sim.datacenter.input.*;
 import com.cpz.sim.datacenter.snapshot.*;
 import com.cpz.sim.datacenter.system.*;
 import com.cpz.sim.datacenter.temperature.*;
+import com.cpz.sim.datacenter.ui.config.ServerHealthOptionsLoader;
 import com.cpz.sim.datacenter.ui.simulation.*;
 import com.cpz.sim.datacenter.ui.controls.RackCoolingTooltip;
 import com.cpz.sim.datacenter.ui.ui.MetricPresentation;
@@ -79,9 +79,7 @@ public final class RuntimeSession {
         engine = new SimulationEngine(new SimulationClock(Duration.ofMinutes(1)));
         var pipeline = new SimulationThermalPipeline(engine, definition, dc, temperature, options, cooling, reference, workload, power);
         thermalPipeline = pipeline;
-        var health = new ServerHealthSystem(dc, temperature, new ServerHealthOptions(
-                new HealthThreshold(Double.parseDouble(props.getProperty("simulation.health.utilization.alert-threshold")), Double.parseDouble(props.getProperty("simulation.health.utilization.recovery-threshold"))),
-                new HealthThreshold(Double.parseDouble(props.getProperty("simulation.health.temperature.alert-threshold-celsius")), Double.parseDouble(props.getProperty("simulation.health.temperature.recovery-threshold-celsius")))));
+        var health = new ServerHealthSystem(dc, temperature, ServerHealthOptionsLoader.load(props));
         var energy = new EnergyConsumptionSystem(dc);
         engine.register(health); engine.register(energy);
         var aisles = definition.layout().hotAisles();

@@ -66,18 +66,52 @@ Processing is consumed as the Maven dependency `org.processing:core:4.5.6`; inst
 
 Run commands from the repository root because configuration and assets are loaded from relative `data/...` paths.
 
-Compile and package the project:
+### Install the CI revisions
+
+Run the following in Bash from the UI repository root using JDK 26. The three
+commits match the [UI test workflow](.github/workflows/ui-tests.yml). The
+datacenter artifact can have the same Maven coordinates at different commits,
+so install and verify using a fresh Maven repository. Keep the shell variables
+for the build and examples.
 
 ```bash
-mvn package
+sim_build=$(mktemp -d)
+sim_maven_repo="$sim_build/maven-repo"
+sim_backend="$sim_build/cpz-sim-datacenter"
+mkdir "$sim_maven_repo"
+
+checkout_pinned() {
+  git init -q "$1" &&
+    git -C "$1" fetch -q --depth=1 "https://github.com/cdpoloz/$2.git" "$3" &&
+    git -C "$1" checkout -q --detach FETCH_HEAD &&
+    test "$(git -C "$1" rev-parse HEAD)" = "$3"
+}
+
+(
+  set -e
+  checkout_pinned "$sim_build/foundation" cpz-sim-foundation 2057108ba0473c18a215e87de47ded07ae4017ee
+  checkout_pinned "$sim_build/runtime" cpz-sim-runtime 4e219e044a05e1e52c25432dbab43a36b9aed6df
+  checkout_pinned "$sim_backend" cpz-sim-datacenter fba897221a25ada207fba6ba7cebad23f090d97c
+
+  mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/foundation/pom.xml" -DskipTests install
+  mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/runtime/pom.xml" -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip=true install
+  mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_backend/pom.xml" clean install
+  mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -Djava.awt.headless=true -Dreplay.backend="$sim_backend" clean verify
+)
 ```
+
+Replay tests read the XLSX template and JSON from the same backend checkout
+that produced the installed artifact. CI uses a sibling checkout for those
+fixtures. The local command above points to the isolated checkout explicitly.
+
+### Launch the UI
 
 For the independent dataset view, see the [dataset replay guide](docs/dataset-replay.md), including local backend installation, new workbook generation and commands for both replay modes. The original map remains the default.
 
 There is no Maven execution plugin or wrapper configured. To run the compiled application with Maven's resolved runtime classpath:
 
 ```bash
-mvn dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+mvn -Dmaven.repo.local="$sim_maven_repo" dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
 java -cp "target/classes:$(<target/classpath.txt)" com.cpz.sim.datacenter.ui.main.Launcher
 ```
 
@@ -171,7 +205,8 @@ set the working directory to the repository root, and choose `ui.mode` in
 `data/config.properties`. Existing **VM options** using `-Dsimulation.source`
 override the file mode; `DATASET` retains its replay properties. Values are case sensitive. See [runtime progress](docs/runtime-controls-progress.md).
 
-Run `mvn test` for thermal-pipeline integration, cooling-control projections, and graph-range tests.
+The headless verification in [Install the CI revisions](#install-the-ci-revisions)
+covers thermal-pipeline integration, cooling-control projections, graph ranges and replay.
 
 ## Configuration
 
@@ -208,9 +243,6 @@ one coupled backend thermal owner and records air, cooling equipment and energy
 ledger together. Temperature-driven telemetry is preserved and is not overwritten
 by a subsequent power-based temperature update; coupled air inference for that
 mode is not yet supported. See [simulation integration](docs/simulation-integration.md).
-
-Install the updated backend first with `mvn clean install`, then run `mvn test`
-and build this UI.
 
 ## Integrated rack cooling
 

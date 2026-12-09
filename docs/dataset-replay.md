@@ -13,17 +13,15 @@ application is required to change inputs or mode.
 
 ## Local installation and new workbook
 
-Use JDK 26 and the adjacent local backend checkout. The backend's current replay
-API and synthetic generator must already be present. Keep its Maven coordinates,
-version and POM: Apache POI is resolved transitively through that installed POM.
-No UI dependency or version changes are needed. From the UI repository root:
+Follow [Install the CI revisions](../README.md#install-the-ci-revisions) using
+JDK 26. Keep `sim_maven_repo` and `sim_backend` in the same shell so the
+classpath, generator, and fixtures use the pinned backend. Maven resolves
+Apache POI through the installed backend POM. From the UI repository root,
+after the build and verification:
 
 ```bash
-cd ../cpz-sim-datacenter
-mvn --batch-mode --no-transfer-progress -DskipTests install
-cd ../cpz-sim-datacenter-ui
-mvn --batch-mode --no-transfer-progress test
-mvn --batch-mode --no-transfer-progress dependency:build-classpath -Dmdep.outputFile=target/replay-classpath.txt
+mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" dependency:build-classpath \
+  -Dmdep.outputFile=target/replay-classpath.txt
 ```
 
 Generate a **new** workbook. The generator refuses to overwrite any existing path.
@@ -35,7 +33,7 @@ keep the same shell for the launch commands below:
 replay_dir=$(mktemp -d /tmp/pyxis-replay.XXXXXX)
 replay_cp="target/classes:$(cat target/replay-classpath.txt)"
 java -cp "$replay_cp" com.cpz.sim.datacenter.example.SyntheticDatasetGenerator \
-  ../cpz-sim-datacenter/docs/templates/datacenter-customer-dataset-template.xlsx \
+  "$sim_backend/docs/templates/datacenter-customer-dataset-template.xlsx" \
   "$replay_dir/pilot.xlsx"
 ```
 
@@ -54,7 +52,7 @@ runtime classpath, from the UI repository root. For utilization driven replay:
 ```bash
 java -cp "$replay_cp" \
   -Dsimulation.source=DATASET \
-  -Dsimulation.datacenter.config=../cpz-sim-datacenter/data/config/synthetic-dataset-pilot.json \
+  -Dsimulation.datacenter.config="$sim_backend/data/config/synthetic-dataset-pilot.json" \
   -Dsimulation.dataset.path="$replay_dir/pilot.xlsx" \
   -Dsimulation.dataset.configurationId=synthetic-dataset-pilot \
   -Dsimulation.dataset.configurationVersion=1 \
@@ -71,7 +69,7 @@ For power driven replay:
 ```bash
 java -cp "$replay_cp" \
   -Dsimulation.source=DATASET \
-  -Dsimulation.datacenter.config=../cpz-sim-datacenter/data/config/synthetic-dataset-pilot.json \
+  -Dsimulation.datacenter.config="$sim_backend/data/config/synthetic-dataset-pilot.json" \
   -Dsimulation.dataset.path="$replay_dir/pilot.xlsx" \
   -Dsimulation.dataset.configurationId=synthetic-dataset-pilot \
   -Dsimulation.dataset.configurationVersion=1 \
@@ -174,23 +172,20 @@ of 1000 frames. No second engine, workload/noise source or demo main is used.
 
 ```bash
 java -version
-mvn --batch-mode --no-transfer-progress test
+mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -Djava.awt.headless=true \
+  -Dreplay.backend="$sim_backend" test
 ```
 
-Tests use the adjacent backend checkout's official template and JSON and generate
-new workbooks in JUnit temporary directories. If the checkout is elsewhere:
-
-```bash
-mvn --batch-mode --no-transfer-progress -Dreplay.backend=/absolute/path/to/cpz-sim-datacenter test
-```
+Tests read the official template and JSON from `replay.backend` and generate
+new workbooks in JUnit temporary directories. CI uses the default sibling
+`../cpz-sim-datacenter` for the checkout pinned in the workflow.
 
 Tests cover startup/property validation, both real replay modes and all reference
 values, zero-step preparation, full inventory selection, unchanged last-frame
 selection, pause/resume/completion, restart during playback, restart after input
 files are removed, speed/cadence independence, structured diagnostics and injected
 execution failure with an advanced engine clock. The template, JSON and generated
-workbook are checked byte for byte after the controller tests. The full backend
-suite need not be rerun when only installing its existing sources.
+workbook are checked byte for byte after the controller tests.
 
 ## Implementation validation record (2026-11-03)
 

@@ -1,4 +1,4 @@
-# Classic view health and alerts
+# Map views health and alerts
 
 The room-map hotspot flag, the Global Overview `SYSTEM STATUS`, and persistent
 notifications use `HealthSnapshot` from the same completed simulation tick.
@@ -7,8 +7,8 @@ temperature, utilization, HVAC or PUE thresholds and stores no hysteresis state.
 
 ## Backend owns evaluation and hysteresis
 
-The current classic `SimulationManager` passes the thresholds from
-`data/config.properties` to `ServerHealthOptions`:
+CLASSIC and RUNTIME construct their backend health systems from the same six
+required thresholds in `data/config.properties`. The distributed values are:
 
 | Condition | Activation | Recovery |
 | --- | --- | --- |
@@ -110,11 +110,13 @@ while paused. The panel is a view of active conditions, not an event history.
 elevated, critical, retained-critical, downgraded and recovered states. It checks
 actual room/global control states, notification severity, same-tick suppression,
 full-location identity, offline behavior and session resets without a window.
+`ThermalAlertParityTest` compares the completed-tick health and notifications
+of CLASSIC and RUNTIME using the same temperature input and configured thresholds.
 `SimulationAlertNotifierTest` also exercises the real notification manager for
 persistence, replacement, partial recovery, pending overflow, removal, and
 isolation from unrelated notifications.
 
-Manual acceptance: run the classic sketch, heat a server through the configured
+Manual acceptance: run each map sketch, heat a server through the configured
 critical boundary and cool it through recovery. Its rack marker and SYSTEM
 STATUS should follow the backend level, with ERROR on escalation and WARNING
 on downgrade. Recovery must remove the alert; pausing must retain it.
@@ -138,9 +140,10 @@ server models. These illustrative values are not equipment specifications:
 
 The backend owns all protection decisions. The UI installs its controller before
 power input for both legacy and coupled thermal pipelines; rack-temperature
-input already evaluates observed readings through the backend. After pulling
-the backend, run `mvn clean install` there before rebuilding the UI: the artifact
-coordinates remain `com.cpz.sim.datacenter:cpz-sim-datacenter:0.1.0-alpha.1`.
+input already evaluates observed readings through the backend. Follow
+[Install the CI revisions](../README.md#install-the-ci-revisions) before building
+the UI. The backend coordinates remain
+`com.cpz.sim.datacenter:cpz-sim-datacenter:0.1.0-alpha.1` across these revisions.
 
 An omitted profile preserves legacy behavior. Set `enabled` to `false` on the
 profiles to repeat an unprotected experiment. Change `restartPolicy` to `MANUAL`
@@ -268,7 +271,6 @@ Protection states THROTTLED and SHUTDOWN and thermal alerts remain enabled.
 The panel title counts enabled active notification items, including pending ones,
 rather than all raw diagnostic reasons.
 
-Backend API compatibility is preserved, but the updated backend artifact must be
-installed locally before building this UI: run `mvn clean install` in
-`cpz-sim-datacenter` after pulling both repositories. The CI workflow runs the
-backend tests and installs its pinned source revision before testing the UI.
+The CI workflow tests and installs the pinned backend source revision before
+testing the UI. Use [the same pinned installation](../README.md#install-the-ci-revisions)
+for local builds.

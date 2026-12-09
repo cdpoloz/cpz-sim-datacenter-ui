@@ -10,8 +10,6 @@ import com.cpz.sim.datacenter.factory.CoolingConfigurationFactory;
 import com.cpz.sim.datacenter.factory.DatacenterFactory;
 import com.cpz.sim.datacenter.factory.TemperatureSystemOptionsFactory;
 import com.cpz.sim.datacenter.factory.WorkloadFactorProviderFactory;
-import com.cpz.sim.datacenter.health.HealthThreshold;
-import com.cpz.sim.datacenter.health.ServerHealthOptions;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistory;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistoryRecorder;
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
@@ -31,6 +29,7 @@ import com.cpz.sim.datacenter.ui.app.Initializable;
 import com.cpz.sim.datacenter.ui.config.HotAisleConfiguration;
 import com.cpz.sim.datacenter.ui.config.HotAisleConfigurationLoader;
 import com.cpz.sim.datacenter.ui.config.HotAisleDefinition;
+import com.cpz.sim.datacenter.ui.config.ServerHealthOptionsLoader;
 import com.cpz.sim.datacenter.ui.ui.UiComponentContainer;
 import com.cpz.sim.datacenter.workload.NoiseWorkloadSource;
 import com.cpz.sim.datacenter.workload.ScaledWorkloadSource;
@@ -202,31 +201,11 @@ public class SimulationManager extends ApplicationComponent implements Initializ
                         simulationContainer.coolingTemperatureReferenceProvider()
                 )
         );
-        HealthThreshold utilizationThreshold = new HealthThreshold(
-                Double.parseDouble(PROPS.getProperty("simulation.health.utilization.alert-threshold")),
-                Double.parseDouble(PROPS.getProperty("simulation.health.utilization.recovery-threshold"))
-        );
-        HealthThreshold temperatureThreshold = new HealthThreshold(
-                Double.parseDouble(PROPS.getProperty("simulation.health.temperature.alert-threshold-celsius")),
-                Double.parseDouble(PROPS.getProperty("simulation.health.temperature.recovery-threshold-celsius"))
-        );
-        HealthThreshold criticalTemperatureThreshold = new HealthThreshold(
-                Double.parseDouble(PROPS.getProperty(
-                        "simulation.health.temperature.critical-alert-threshold-celsius"
-                )),
-                Double.parseDouble(PROPS.getProperty(
-                        "simulation.health.temperature.critical-recovery-threshold-celsius"
-                ))
-        );
         simulationContainer.setHealthSystem(
                 new ServerHealthSystem(
                         simulationContainer.datacenter(),
                         simulationContainer.temperatureSystem(),
-                        new ServerHealthOptions(
-                                utilizationThreshold,
-                                temperatureThreshold,
-                                criticalTemperatureThreshold
-                        )
+                        ServerHealthOptionsLoader.load(PROPS)
                 )
         );
         simulationContainer.setThermalPipeline(new SimulationThermalPipeline(

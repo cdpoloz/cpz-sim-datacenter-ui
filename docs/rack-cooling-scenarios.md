@@ -7,14 +7,12 @@ performance.
 
 ## Build and generate complete configurations
 
-Install the matching local backend first (`mvn clean install` in
-`cpz-sim-datacenter`), and make the pinned foundation/runtime dependencies
-available. Use the Java release in this repository's `pom.xml` (Java 26 at this
-revision). From the UI repository root:
+Follow [Install the CI revisions](../README.md#install-the-ci-revisions) using
+JDK 26. From the UI repository root, use the build output and the same Maven
+repository to generate the scenarios:
 
 ```bash
-mvn package
-mvn dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+mvn -Dmaven.repo.local="$sim_maven_repo" dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
 java -cp "target/classes:$(cat target/classpath.txt)" \
   com.cpz.sim.datacenter.ui.example.RackCoolingExampleConfigurations
 ```
