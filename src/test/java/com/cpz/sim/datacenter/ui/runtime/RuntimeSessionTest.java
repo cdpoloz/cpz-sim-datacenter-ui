@@ -2,6 +2,9 @@ package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.processing.controls.controls.button.Button;
 import com.cpz.processing.controls.controls.config.ControlConfigLoader;
+import com.cpz.processing.controls.controls.indicator.Indicator;
+import com.cpz.processing.controls.controls.label.Label;
+import com.cpz.sim.datacenter.ui.main.RuntimeSketch;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -204,6 +207,96 @@ class RuntimeSessionTest {
         return field.get(object);
     }
 
+    @Test void processingKeysUseReleaseCodesAndUpdatePlaybackOnceWithinBounds() throws Exception {
+        var properties = properties();
+        var definition = RoomMap.loadDefinition();
+        var session = new RuntimeSession(definition, properties);
+        var clock = new RuntimeClock(properties, () -> 0);
+        var room = new RoomMap(definition.layout());
+        var canvas = new RuntimeTestApplet(1920, 993);
+        var layout = new RuntimeLayout(canvas.width, canvas.height);
+        try (var view = new RuntimeView(canvas, layout, null, room, session, clock)) {
+            var sketch = keyboardSketch(view);
+            var snapshot = session.snapshot();
+            var rack = room.selected();
+            var status = (Label) field(view, "footerValueLabel");
+            sketch.postEvent(key(KeyEvent.PRESS, ' ', 32, 0));
+            sketch.postEvent(key(KeyEvent.TYPE, ' ', 0, 0));
+            sketch.postEvent(new KeyEvent(this, 0, KeyEvent.RELEASE, 0, ' ', 32, true));
+            assertFalse(clock.running());
+            sketch.postEvent(key(KeyEvent.RELEASE, ' ', 32, KeyEvent.CTRL));
+            assertTrue(clock.running());
+            assertEquals("Running x1", status.getText());
+
+            sketch.postEvent(key(KeyEvent.RELEASE, '+', 61, KeyEvent.SHIFT));
+            sketch.postEvent(key(KeyEvent.RELEASE, '-', 45, 0));
+            sketch.postEvent(key(KeyEvent.RELEASE, (char) PApplet.CODED, PApplet.RIGHT, 0));
+            assertEquals(1, clock.factor());
+            assertEquals(rack, room.selected());
+
+            sketch.postEvent(key(KeyEvent.PRESS, '+', 139, 0));
+            sketch.postEvent(new KeyEvent(this, 0, KeyEvent.RELEASE, 0, '+', 139, true));
+            assertEquals(1, clock.factor());
+            sketch.postEvent(key(KeyEvent.RELEASE, '+', 139, KeyEvent.ALT));
+            assertEquals("Running x2", status.getText());
+            sketch.postEvent(key(KeyEvent.RELEASE, ' ', 32, 0));
+            assertEquals("Stopped x2", status.getText());
+
+            for (int i = 0; i < 10; i++) sketch.postEvent(key(KeyEvent.RELEASE, '-', 140, 0));
+            assertEquals("Stopped x0.5", status.getText());
+            assertFalse(clock.canDecrease());
+            for (int i = 0; i < 10; i++) sketch.postEvent(key(KeyEvent.RELEASE, '+', 139, 0));
+            assertEquals("Stopped x16", status.getText());
+            assertFalse(clock.canIncrease());
+            assertSame(snapshot, session.snapshot());
+        }
+    }
+
+    @Test void heldCharacterLightsTheEnabledSpeedIndicatorWithoutChangingPlayback() throws Exception {
+        var properties = properties();
+        var definition = RoomMap.loadDefinition();
+        var clock = new RuntimeClock(properties, () -> 0);
+        var canvas = new RuntimeTestApplet(1920, 993);
+        var layout = new RuntimeLayout(canvas.width, canvas.height);
+        try (var view = new RuntimeView(canvas, layout, null, new RoomMap(definition.layout()),
+                new RuntimeSession(definition, properties), clock)) {
+            var plus = (Indicator) field(view, "keyboardPlayPlus");
+            var minus = (Indicator) field(view, "keyboardPlayMinus");
+            canvas.keyPressed = true;
+            canvas.key = '+';
+            canvas.keyCode = 61;
+            view.updateKeyboardPlayIndicators();
+            assertTrue(plus.isOn());
+            assertFalse(minus.isOn());
+            assertEquals(1, clock.factor());
+            canvas.keyPressed = false;
+            view.updateKeyboardPlayIndicators();
+            assertFalse(plus.isOn());
+
+            canvas.keyPressed = true;
+            canvas.key = '-';
+            view.updateKeyboardPlayIndicators();
+            assertTrue(minus.isOn());
+            view.handlePlaybackKeyReleased(140);
+            view.updateKeyboardPlayIndicators();
+            assertFalse(minus.isOn());
+            assertEquals(.5, clock.factor());
+        }
+    }
+
+    private RuntimeSketch keyboardSketch(RuntimeView view) throws ReflectiveOperationException {
+        var sketch = new RuntimeSketch();
+        sketch.noLoop();
+        var viewField = RuntimeSketch.class.getDeclaredField("view");
+        viewField.setAccessible(true);
+        viewField.set(sketch, view);
+        return sketch;
+    }
+
+    private KeyEvent key(int action, char character, int code, int modifiers) {
+        return new KeyEvent(this, 0, action, modifiers, character, code);
+    }
+
     @Test void initialAlertsOpenWhilePausedAndOutsideClickDoesNotSelectRack() throws Exception {
         var properties = properties();
         properties.setProperty("simulation.health.temperature.alert-threshold-celsius", "30");
@@ -222,7 +315,16 @@ class RuntimeSessionTest {
         try (var view = new RuntimeView(sketch, layout, null, room, session, clock)) {
             assertFalse(clock.running());
             click(view, trigger.x(), trigger.y());
-            assertTrue(view.closeAlertsOnEscape(escape), "The initial snapshot must already provide overflow");
+            var alerts = (com.cpz.sim.datacenter.ui.ui.panel.AlertsPanelUpdater) field(view, "alertsPanel");
+            assertTrue(alerts.isOpen(), "The initial snapshot must already provide overflow");
+            var keyboard = keyboardSketch(view);
+            keyboard.postEvent(key(KeyEvent.RELEASE, ' ', 32, 0));
+            assertTrue(clock.running(), "Playback shortcuts still work while the alerts list is open");
+            assertTrue(alerts.isOpen());
+            keyboard.postEvent(escape);
+            assertFalse(alerts.isOpen());
+            assertEquals(0, keyboard.key, "Consumed Escape must suppress Processing's exit");
+            assertTrue(clock.running());
             click(view, trigger.x(), trigger.y());
             click(view, rackBounds.x(), rackBounds.y());
             assertFalse(view.closeAlertsOnEscape(escape), "The outside click must close the list");

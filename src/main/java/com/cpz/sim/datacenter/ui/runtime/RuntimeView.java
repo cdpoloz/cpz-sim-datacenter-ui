@@ -5,6 +5,7 @@ import com.cpz.processing.controls.controls.button.Button;
 import com.cpz.processing.controls.controls.button.ButtonFactory;
 import com.cpz.processing.controls.controls.button.config.ButtonConfigLoader;
 import com.cpz.processing.controls.controls.button.config.ButtonStyleConfig;
+import com.cpz.processing.controls.controls.config.ControlConfigLoader;
 import com.cpz.processing.controls.controls.button.style.DefaultButtonStyle;
 import com.cpz.processing.controls.controls.button.style.render.SvgButtonRenderer;
 import com.cpz.processing.controls.controls.geometry.ControlBounds;
@@ -92,6 +93,8 @@ public final class RuntimeView implements AutoCloseable {
     private final SimulationAlertNotifier alertNotifier;
     private final AlertsPanelUpdater alertsPanel;
     private final List<Button> playback = new ArrayList<>();
+    private final Indicator keyboardPlayPlus;
+    private final Indicator keyboardPlayMinus;
     private final Label headerTitle;
     private final PFont headerFont;
     private final Label dataInputModeLabel;
@@ -176,9 +179,12 @@ public final class RuntimeView implements AutoCloseable {
         playback.add(play);
         playback.add(speedButton(speedControls, "btnPlayMinus", 1));
         playback.add(speedButton(speedControls, "btnPlayPlus", 2));
-        playback.get(0).setClickListener(() -> { clock.toggle(); updateStatus(); });
-        playback.get(1).setClickListener(() -> { clock.change(-1); updateStatus(); });
-        playback.get(2).setClickListener(() -> { clock.change(1); updateStatus(); });
+        playback.get(0).setClickListener(this::togglePlayback);
+        playback.get(1).setClickListener(() -> changePlaybackSpeed(-1));
+        playback.get(2).setClickListener(() -> changePlaybackSpeed(1));
+        var keyboardIndicators = new ControlConfigLoader(sketch).load("data/config/indicatorsPlay.json");
+        keyboardPlayPlus = (Indicator) keyboardIndicators.get("indPlayPlus");
+        keyboardPlayMinus = (Indicator) keyboardIndicators.get("indPlayMinus");
         input.registerLayer(new DefaultInputLayer(0) {
             @Override public boolean handlePointerEvent(PointerEvent pointer) {
                 if (pointer.getType() == PointerEvent.Type.WHEEL) return false;
@@ -259,6 +265,28 @@ public final class RuntimeView implements AutoCloseable {
             return button;
         }
         throw new IllegalArgumentException("Missing SVG button " + code + " in " + SPEED_BUTTONS_CONFIG);
+    }
+
+    public void handlePlaybackKeyReleased(int keyCode) {
+        if (keyCode == SPACE_BAR) togglePlayback();
+        else if (keyCode == PLUS) changePlaybackSpeed(1);
+        else if (keyCode == MINUS) changePlaybackSpeed(-1);
+    }
+
+    private void togglePlayback() {
+        clock.toggle();
+        updateStatus();
+    }
+
+    private void changePlaybackSpeed(int direction) {
+        clock.change(direction);
+        updateStatus();
+    }
+
+    void updateKeyboardPlayIndicators() {
+        // CLASSIC highlights by the held character, but changes speed by key code on release.
+        keyboardPlayMinus.setOn(sketch.keyPressed && sketch.key == '-' && clock.canDecrease());
+        keyboardPlayPlus.setOn(sketch.keyPressed && sketch.key == '+' && clock.canIncrease());
     }
 
     private void updateStatus() {
@@ -452,6 +480,9 @@ public final class RuntimeView implements AutoCloseable {
         overviewPanel.draw(layout);
         trendsPanel.draw(layout, room.selected(), overviewPanel.temperatureRange());
         playback.forEach(Button::draw);
+        updateKeyboardPlayIndicators();
+        keyboardPlayMinus.draw();
+        keyboardPlayPlus.draw();
         alertsPanel.drawTrigger();
         overlays.getActiveOverlays().forEach(overlay -> overlay.getRender().run());
     }

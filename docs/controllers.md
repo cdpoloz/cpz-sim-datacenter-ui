@@ -8,9 +8,26 @@ Control listeners call the small `Sketch.btnClicked()` and `Sketch.tglChanged()`
 
 ## Button and keyboard routing
 
-`UiInteractionController` recognizes code prefixes: `btnSelectedRack...` selects a rack row and aisle side; `btnSelectedColumn...` selects a room column; `btnPlayPlus` and `btnPlayMinus` change speed. Space toggles simulation state, while Plus and Minus change speed through keyboard constants.
+`UiInteractionController` recognizes code prefixes: `btnSelectedRack...` selects a rack row and aisle side; `btnSelectedColumn...` selects a room column; `btnPlayPlus` and `btnPlayMinus` change speed. The [shortcut inventory](#keyboard-shortcuts) lists the key codes and conditions.
 
 Selection changes set `updateUI` after the highlight state is updated. Speed changes update timer/control state immediately and do not require new simulation snapshots.
+
+## Keyboard shortcuts
+
+The following shortcuts work in CLASSIC and RUNTIME.
+
+| Key | Event | Effect and conditions |
+| --- | --- | --- |
+| Space (code 32) | Release | Toggle play/pause. No rack selection is required. |
+| Keypad + (code 139) | Release | Advance one configured speed factor, up to the maximum. Works while running or paused. |
+| Keypad − (code 140) | Release | Go back one configured speed factor, down to the minimum. Works while running or paused. |
+| Character `+` or `-` | Held | Light the corresponding footer indicator if that speed change is available. The speed action still requires the keypad code on release. |
+| Escape | Press | Close the active alerts list and suppress Processing's exit while the list is open. Otherwise Processing handles Escape and exits the sketch. |
+
+Playback checks the key code without filtering modifiers. Holding a key does
+not repeat the playback action. The alerts list consumes Escape on press.
+It leaves playback releases available. Rack selection, aisle navigation,
+and cooling controls have no keyboard shortcuts in either active sketch.
 
 ## Selected column, rack, and hot aisle
 
@@ -26,7 +43,7 @@ The selected rack panel resolves an exact `RackLocation`, joins energy/temperatu
 
 `tglPlay` and Space both call `SimulationManager.toggleSimulation()`. The manager toggles the real-time `Timer`, then programmatically sets `tglPlay` to the authoritative timer state. `syncingPlayToggle` prevents that programmatic update from re-entering the listener and toggling the timer a second time.
 
-Speed factors are the ordered `simulation.timer.speed-factors` list. Plus moves one index higher and Minus one lower. The timer period is `simulation.timer.base-period-ms / selected speed factor`. The UI shows `Running xN` or `Stopped xN`, and disables the corresponding speed button at either end of the list.
+Speed factors are the ordered `simulation.timer.speed-factors` list. Keypad Plus moves one index higher and Keypad Minus one lower. The timer period is `simulation.timer.base-period-ms / selected speed factor`. The UI shows `Running xN` or `Stopped xN`, and disables the corresponding speed button at either end of the list.
 
 ## Cooling toggles
 

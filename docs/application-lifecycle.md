@@ -39,11 +39,15 @@ These callback overrides must stay on the `PApplet` subclass because Processing 
 
 ## Keyboard events
 
-The active keyboard path is `Sketch.keyReleased()` -> `UiInteractionController.handleKeyReleased()`: Space toggles simulation play/pause; Plus selects the next configured speed factor; Minus selects the previous factor.
+Both CLASSIC and RUNTIME use Processing's keyboard callbacks. Playback
+releases go directly to the same actions used by the mouse controls. The
+Escape press is routed through the input manager when the active alerts list
+is open. See [the shortcut inventory](controllers.md#keyboard-shortcuts) for
+the exact key codes, conditions, and overlay behavior.
 
-Button and Toggle callbacks also enter through small methods on `Sketch` because their listeners are bound during setup. Business decisions are immediately delegated to `UiInteractionController`, `SimulationManager`, `CoolingToggleManager`, or `SelectionManager`.
-
-`InfrastructureContainer` exposes a `ProcessingKeyboardAdapter` slot for library integration, but the active flow does not initialize or use it.
+`InfrastructureContainer` exposes a `ProcessingKeyboardAdapter` slot for
+library integration. The active CLASSIC and RUNTIME sketches use their own
+callbacks. The numeric and text fields in `TemplateSketch` are examples.
 
 ## Processing-dependent code
 

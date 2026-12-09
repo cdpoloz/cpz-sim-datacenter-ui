@@ -49,6 +49,10 @@ public final class RuntimeSketch extends PApplet {
         if (view != null && view.closeAlertsOnEscape(event)) key = 0;
     }
 
+    @Override public void keyReleased() {
+        if (view != null) view.handlePlaybackKeyReleased(keyCode);
+    }
+
     @Override public void dispose() {
         if (view != null) view.close();
         super.dispose();
