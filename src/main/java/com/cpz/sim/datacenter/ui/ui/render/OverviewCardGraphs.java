@@ -38,7 +38,7 @@ public final class OverviewCardGraphs {
         temperatureRange = TemperatureGraphRange.from(values, configuredMaximum);
     }
 
-    TemperatureGraphRange temperatureRange() {
+    public TemperatureGraphRange temperatureRange() {
         return temperatureRange;
     }
 

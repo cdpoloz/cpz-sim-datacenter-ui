@@ -1,99 +1,158 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
+import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
+import com.cpz.sim.datacenter.model.HardwareStatus;
+import com.cpz.sim.datacenter.model.RackLocation;
+import com.cpz.sim.datacenter.snapshot.ServerTemperatureSnapshot;
+import com.cpz.sim.datacenter.snapshot.TemperatureSnapshot;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import processing.core.PApplet;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class TrendDataTest {
     @TempDir Path tmp;
-    private RuntimeSession session() throws Exception {
+
+    private RuntimeSession session(Path config) throws Exception {
         var props = new Properties();
-        try (var input = Files.newInputStream(Path.of("data/config.properties"))) { props.load(input); }
-        return new RuntimeSession(new JsonDatacenterConfigLoader().load(Path.of("data/config/datacenter.json")), props);
+        try (var reader = Files.newBufferedReader(Path.of("data/config.properties"))) { props.load(reader); }
+        return new RuntimeSession(new JsonDatacenterConfigLoader().load(config), props);
     }
 
-    @Test void historyUsesRecordedTicksAndIgnoresPausedControlChanges() throws Exception {
-        var s = session();
-        var initial = s.recentHistory(120);
-        assertEquals(1, initial.size());
-        var unit = s.coolingUnits().getFirst();
-        s.setCoolingEnabled(unit.code(), !s.coolingEnabled(unit.code()));
-        assertEquals(initial, s.recentHistory(120));
-        var original = TrendData.project(initial, TrendData.View.TEMPERATURE, null);
-        assertEquals(s.snapshot().operationalSnapshot().averageOnlineServerTemperatureCelsius(), original.getFirst().first());
-        s.step();
-        var next = s.recentHistory(120);
-        assertEquals(2, next.size());
-        assertEquals(initial.getFirst().tickIndex() + 1, next.getLast().tickIndex());
-        assertEquals(original.getFirst(), TrendData.project(next, TrendData.View.TEMPERATURE, null).getFirst());
-        assertEquals(1, s.recentHistory(1).size());
+    private RuntimeSession session() throws Exception {
+        return session(Path.of("data/config/datacenter.json"));
     }
 
-    @Test void aisleSelectionUsesEachSnapshotsGroupAndClearsMissingSelection() throws Exception {
-        var s = session(); s.step();
-        var history = s.recentHistory(120);
-        var aisles = s.definition().layout().hotAisles();
-        var first = aisles.getFirst().code(); var last = aisles.getLast().code();
-        var a = TrendData.project(history, TrendData.View.AISLE, first);
-        var b = TrendData.project(history, TrendData.View.AISLE, last);
-        for (int i = 0; i < history.size(); i++) {
-            assertEquals(history.get(i).operationalSnapshot().getServerGroup(first).averageOnlineTemperatureCelsius(), a.get(i).first());
-            assertEquals(history.get(i).operationalSnapshot().getServerGroup(last).averageOnlineTemperatureCelsius(), b.get(i).first());
-        }
-        assertTrue(TrendData.project(history, TrendData.View.AISLE, null).stream().allMatch(v -> Double.isNaN(v.first())));
-        assertTrue(TrendData.project(history, TrendData.View.AISLE, "missing").stream().allMatch(v -> Double.isNaN(v.first())));
-        assertEquals(a, TrendData.project(history, TrendData.View.AISLE, first));
+    @Test void allFiveSeriesUseRecordedFieldsAndStayStableDuringPause() throws Exception {
+        var session = session();
+        var rack = new RackLocation("C01", "R01");
+        var before = session.snapshot();
+        var server = TrendData.hottestServer(before, rack);
+        assertNotNull(server);
+        var original = TrendData.project(session.recentHistory(120), server);
+        assertEquals(1, original.size());
+        var coolingRack = before.rackCoolingSnapshot().orElseThrow().units().getFirst().rackLocation();
+        session.setRackCooling(coolingRack, true);
+        assertSame(before, session.snapshot());
+        assertEquals(original, TrendData.project(session.recentHistory(120), server));
+
+        session.step();
+        var history = session.recentHistory(120);
+        var samples = TrendData.project(history, server);
+        assertEquals(2, samples.size());
+        assertEquals(original.getFirst(), samples.getFirst());
+        var step = history.getLast();
+        var snapshot = step.operationalSnapshot();
+        var current = samples.getLast();
+        assertEquals(before.tickIndex() + 1, current.tick());
+        assertEquals(session.snapshot().tickIndex(), current.tick());
+        assertEquals(step.temperatureSnapshot().servers().stream().filter(row -> row.location().equals(server))
+                .findFirst().orElseThrow().temperatureCelsius(), current.server());
+        assertEquals(snapshot.averageOnlineServerTemperatureCelsius(), current.average());
+        assertEquals(snapshot.roomAirTemperatureCelsius(), current.air());
+        assertEquals(snapshot.currentItPowerWatts(), current.itWatts());
+        assertEquals(snapshot.totalFacilityPowerWatts(), current.facilityWatts());
+        assertTrue(current.facilityWatts() > current.itWatts());
     }
 
-    @Test void axesAndMissingValues() {
-        assertEquals(new TrendData.Range(0, 1), TrendData.range(List.of()));
-        var samples = List.of(new TrendData.Sample(3, 5, Double.NaN, Double.NaN));
-        var range = TrendData.range(samples);
-        assertEquals(.5, range.fraction(5), 1e-9);
-        assertEquals(0, range.fraction(range.min()), 1e-9);
-        assertEquals(1, range.fraction(range.max()), 1e-9);
-        assertEquals(.5, TrendData.xFraction(3, 3, 3));
-        assertEquals(.25, TrendData.xFraction(4, 3, 7));
-        assertEquals(new TrendData.Range(0, 1), TrendData.range(List.of(new TrendData.Sample(1, Double.NaN, Double.POSITIVE_INFINITY, Double.NaN))));
-        assertTrue(TrendData.project(List.of(), TrendData.View.POWER, null).isEmpty());
+    @Test void historyKeepsOneServerIdentityAcrossChangesInRackMaximumAndMissingSamples() throws Exception {
+        var session = session();
+        var rack = new RackLocation("C01", "R01");
+        var otherRack = new RackLocation("C02", "R01");
+        var early = withServers(session.snapshot(), server(rack, "S01", 60), server(rack, "S02", 30), server(otherRack, "S01", 80));
+        session.step();
+        var gap = withServers(session.snapshot(), server(rack, "S01", 55), server(otherRack, "S01", 81));
+        session.step();
+        var last = withServers(session.snapshot(), server(rack, "S01", 35), server(rack, "S02", 52), server(otherRack, "S01", 82));
+        var history = List.of(early, gap, last);
+        var selected = TrendData.hottestServer(last, rack);
+        assertEquals("S02", selected.slot());
+        var samples = TrendData.project(history, selected);
+        assertEquals(30, samples.getFirst().server());
+        assertTrue(Double.isNaN(samples.get(1).server()));
+        assertEquals(gap.tickIndex(), samples.get(1).tick());
+        assertEquals(52, samples.getLast().server());
+        var other = TrendData.project(history, TrendData.hottestServer(last, otherRack));
+        assertEquals(List.of(80.0, 81.0, 82.0), other.stream().map(TrendData.Sample::server).toList());
+        assertEquals(samples.getLast().average(), other.getLast().average());
+        assertNull(TrendData.hottestServer(last, new RackLocation("C01", "R99")));
+        assertTrue(TrendData.project(history, null).stream().allMatch(value -> Double.isNaN(value.server())));
+        assertTrue(TrendData.project(List.of(), selected).isEmpty());
     }
 
-    @Test void unavailableSnapshotFieldsRemainGaps() throws Exception {
+    @Test void offlineServerTemperatureSurvivesWhileUnavailableMeansAndAirRemainGaps() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var root = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(Path.of("data/config/datacenter.json").toFile());
-        root.remove("roomAirTemperature"); root.remove("rackCooling");
+        root.remove("roomAirTemperature");
+        root.remove("rackCooling");
         for (var server : root.withArray("servers")) ((com.fasterxml.jackson.databind.node.ObjectNode) server).put("status", "OFFLINE");
-        var path = tmp.resolve("offline.json"); mapper.writeValue(path.toFile(), root);
-        var props = new Properties();
-        try (var in = Files.newInputStream(Path.of("data/config.properties"))) { props.load(in); }
-        var s = new RuntimeSession(new JsonDatacenterConfigLoader().load(path), props);
-        var temp = TrendData.project(s.recentHistory(120), TrendData.View.TEMPERATURE, null).getFirst();
-        assertTrue(Double.isNaN(temp.first())); assertTrue(Double.isNaN(temp.second())); assertTrue(Double.isNaN(temp.third()));
-        assertTrue(Double.isNaN(TrendData.project(s.recentHistory(120), TrendData.View.UTILIZATION, null).getFirst().first()));
+        var path = tmp.resolve("offline.json");
+        mapper.writeValue(path.toFile(), root);
+        var step = session(path).snapshot();
+        var selected = TrendData.hottestServer(step, new RackLocation("C01", "R01"));
+        assertNotNull(selected);
+        var sample = TrendData.sample(step, selected);
+        assertTrue(Double.isFinite(sample.server()));
+        assertTrue(Double.isNaN(sample.average()));
+        assertTrue(Double.isNaN(sample.air()));
     }
 
-    @Test void trendButtonChangesViewWithoutRecordingOrChangingSelection() throws Exception {
-        var s = session(); var before = s.snapshot();
-        var sketch = new processing.core.PApplet(); sketch.width = 1920; sketch.height = 1011;
-        var layout = new RuntimeLayout(sketch.width, sketch.height);
-        var panel = new TrendsPanel(sketch, null, layout, s);
-        String aisle = s.definition().layout().hotAisles().getFirst().code();
-        panel.refresh(aisle);
-        var field = TrendsPanel.class.getDeclaredField("mode"); field.setAccessible(true);
-        var button = (com.cpz.processing.controls.controls.button.Button) field.get(panel);
-        var b = button.getTooltipBounds();
-        for (var type : List.of(com.cpz.processing.controls.core.input.PointerEvent.Type.PRESS,
-                com.cpz.processing.controls.core.input.PointerEvent.Type.RELEASE))
-            panel.pointer(new com.cpz.processing.controls.core.input.PointerEvent(type, b.centerX(), b.centerY()));
-        var view = TrendsPanel.class.getDeclaredField("view"); view.setAccessible(true);
-        assertEquals(TrendData.View.AISLE, view.get(panel));
-        var selection = TrendsPanel.class.getDeclaredField("aisle"); selection.setAccessible(true);
-        assertEquals(aisle, selection.get(panel));
-        assertSame(before, s.snapshot()); assertEquals(1, s.recentHistory(120).size());
+    @Test void plotBreaksAtMissingValuesAndUnrecordedTicks() {
+        record Line(float from, float to) { }
+        var lines = new ArrayList<Line>();
+        var sketch = new PApplet() {
+            @Override public void stroke(int color) { }
+            @Override public void line(float x1, float y1, float x2, float y2) {
+                lines.add(new Line(x2, x1));
+            }
+        };
+        var samples = List.of(power(10, 100), power(11, 120), power(12, Double.NaN), power(13, 110),
+                power(14, 130), power(16, 160));
+        var plot = new TrendsPanel.Plot(0, 0, 100, 20);
+        TrendsPanel.drawSeries(sketch, samples, plot, TrendData.Sample::facilityWatts, 0, 200, 0);
+        assertEquals(List.of(new Line(0, 1), new Line(3, 4)), lines);
+        lines.clear();
+        TrendsPanel.drawSeries(sketch, samples.subList(0, 1), plot, TrendData.Sample::facilityWatts, 0, 200, 0);
+        assertTrue(lines.isEmpty());
+    }
+
+    private static TrendData.Sample power(long tick, double facilityWatts) {
+        return new TrendData.Sample(tick, Double.NaN, Double.NaN, Double.NaN, 90, facilityWatts);
+    }
+
+    @Test void aisleStripStillUsesItsSelectedGroupsOnlineMean() throws Exception {
+        var session = session();
+        session.step();
+        var history = session.recentHistory(2);
+        var aisles = session.definition().layout().hotAisles();
+        for (var aisle : List.of(aisles.getFirst(), aisles.getLast())) {
+            var projected = TrendData.aisle(history, aisle.code());
+            for (int i = 0; i < history.size(); i++) {
+                assertEquals(history.get(i).operationalSnapshot().getServerGroup(aisle.code()).averageOnlineTemperatureCelsius(),
+                        projected.get(i).averageTemperature());
+            }
+        }
+        assertTrue(TrendData.aisle(history, "missing").stream().allMatch(value -> Double.isNaN(value.averageTemperature())));
+    }
+
+    private static ServerTemperatureSnapshot server(RackLocation rack, String slot, double temperature) {
+        return new ServerTemperatureSnapshot(slot, rack.column(), rack.rackCode(), slot,
+                HardwareStatus.OFFLINE, 0, 0, temperature);
+    }
+
+    private static DatacenterSimulationStepSnapshot withServers(DatacenterSimulationStepSnapshot step,
+                                                                 ServerTemperatureSnapshot... servers) {
+        var temp = new TemperatureSnapshot(step.tickIndex(), step.elapsedSeconds(), step.temperatureSnapshot().ambientTemperatureCelsius(),
+                List.of(servers));
+        return new DatacenterSimulationStepSnapshot(step.energySnapshot(), temp, step.healthSnapshot(),
+                step.coolingSnapshot(), step.operationalSnapshot(), step.coupledThermalSnapshot());
     }
 }

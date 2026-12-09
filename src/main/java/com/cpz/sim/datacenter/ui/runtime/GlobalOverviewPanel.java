@@ -10,6 +10,7 @@ import com.cpz.processing.controls.core.util.JsonConfigSupport;
 import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.sim.datacenter.ui.ui.panel.GlobalOverviewPresentation;
 import com.cpz.sim.datacenter.ui.ui.render.OverviewCardGraphs;
+import com.cpz.sim.datacenter.ui.ui.render.TemperatureGraphRange;
 import processing.core.PApplet;
 import processing.core.PFont;
 import processing.core.PImage;
@@ -44,12 +45,12 @@ final class GlobalOverviewPanel {
     private final Map<Label, Float> labelSizes = new LinkedHashMap<>();
     private final Map<Indicator, ControlBounds> indicatorBounds = new LinkedHashMap<>();
 
-    GlobalOverviewPanel(PApplet sketch, PFont font, RuntimeSession session, Map<String, Label> sharedLabels) {
+    GlobalOverviewPanel(PApplet sketch, PFont font, RuntimeSession session, Map<String, Label> sharedLabels, PImage overlay) {
         this.sketch = sketch;
         this.font = font;
         this.session = session;
         graphs = new OverviewCardGraphs(sketch, session::recentHistory);
-        glow = sketch.loadImage("data/img/ui_overlay.png").get(RuntimeLayout.OVERVIEW_LEFT, RuntimeLayout.LOWER_TOP,
+        glow = overlay.get(RuntimeLayout.OVERVIEW_LEFT, RuntimeLayout.LOWER_TOP,
                 RuntimeLayout.OVERVIEW_RIGHT - RuntimeLayout.OVERVIEW_LEFT,
                 RuntimeLayout.LOWER_BOTTOM - RuntimeLayout.LOWER_TOP);
         labels = new LinkedHashMap<>();
@@ -103,6 +104,8 @@ final class GlobalOverviewPanel {
         this.selectedRack = selectedRack;
         graphRangeDirty = true;
     }
+
+    TemperatureGraphRange temperatureRange() { return graphs.temperatureRange(); }
 
     void draw(RuntimeLayout layout) {
         sketch.pushStyle();

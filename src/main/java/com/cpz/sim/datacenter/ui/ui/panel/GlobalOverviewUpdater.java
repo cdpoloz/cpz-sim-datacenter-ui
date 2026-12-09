@@ -101,8 +101,8 @@ public class GlobalOverviewUpdater extends ApplicationComponent {
         double roomTemperatureCelsius = MetricPresentation.onlineAverageTemperatureCelsius(simulationContainer.operationalSnapshot());
         lblTrendsRoomTemperature.setText("AVG SERVER:" + MetricPresentation.temperature(roomTemperatureCelsius, uiFormatContainer.temperature()));
         double roomItLoad = simulationContainer.operationalSnapshot().currentItPowerWatts();
-        lblTrendsItLoad.setText("IT LOAD:" + MetricPresentation.power(roomItLoad, uiFormatContainer.powerKw(), uiFormatContainer.powerMw()));
+        lblTrendsItLoad.setText("IT LOAD:" + MetricPresentation.trendsPower(roomItLoad));
         double roomTotalLoad = simulationContainer.operationalSnapshot().totalFacilityPowerWatts();
-        lblTrendsTotalLoad.setText("TOTAL LOAD:" + MetricPresentation.power(roomTotalLoad, uiFormatContainer.powerKw(), uiFormatContainer.powerMw()));
+        lblTrendsTotalLoad.setText("TOTAL LOAD:" + MetricPresentation.trendsPower(roomTotalLoad));
     }
 }

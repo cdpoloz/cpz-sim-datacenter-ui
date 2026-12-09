@@ -289,15 +289,18 @@ particular screenshot; confirm against the active artifact before conclusions.
 
 ## Hito 6c — Runtime trends
 
-The trends panel cycles through online server mean, hottest rack online mean
-and room air (°C); selected-aisle online server mean (°C); online IT utilization
-(%); and IT and facility electrical power (kW). These are fields of the recorded
-operational snapshots, with availability checked for each population. The
-horizontal axis uses recorded tick indices; the current step and initial step
-are recorded once each. Selection and cooling controls do not record steps.
-The graph projects at most the latest 120 snapshots and rebuilds on tick,
-selection or view changes. The recorder's existing history is unbounded; no
-additional unbounded history is introduced. Missing values break the lines.
+RUNTIME shows the CLASSIC temperature and power charts side by side. The
+temperature chart shows the hottest server in the selected rack at the latest
+completed tick, that server's own history, the online server mean, and room air.
+Changing the rack or advancing the simulation can change the server identity.
+An offline server still contributes its recorded temperature if available.
+The power chart uses recorded IT and total facility electrical power.
+
+Each graph uses the CLASSIC window of one tick per horizontal pixel. The
+temperature axis uses the same configured, outward-rounded range as CLASSIC.
+The power ceiling uses installed IT power and rated room cooling power.
+Legends follow the latest completed tick, and missing samples break the lines.
+Selection and cooling commands do not add history entries during pause.
 
 Global Overview now uses the backend's global thermal cooling capacity
 utilization for the HVAC LOAD card and its history curve in both UI modes.
@@ -305,10 +308,7 @@ It includes room and rack cooling. When both captures are absent, the card
 shows `--` and the curve has a gap. A present zero is shown as `0%`.
 The selected rack's hottest individual server remains a separate display
 metric. The shared fixed-size window decision remains in force.
-Oracle JDK 27/release 26: `mvn test` passed 72 tests, and IntelliJ reported no
-errors in the modified runtime classes. Carlos visually approved all four trend
-views. Alerts, equivalence and the ΔT interpretation review remain open;
-hito 6 is not complete. No new assets were added.
+Alerts and the ΔT interpretation review remain open. No new assets were added.
 
 ## Pending visual and technical items
 

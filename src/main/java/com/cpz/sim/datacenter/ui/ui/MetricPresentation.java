@@ -24,6 +24,11 @@ public final class MetricPresentation {
         return String.format(Locale.ROOT, megawattFormat, watts / 1_000_000.0);
     }
 
+    /** Formats the power legends in Trends with one decimal in kW or MW. */
+    public static String trendsPower(double watts) {
+        return power(watts, "%.0fkW", "%.0fMW");
+    }
+
     public static String power(double watts, String kilowattFormat) {
         return power(watts, kilowattFormat, "%.2fMW");
     }

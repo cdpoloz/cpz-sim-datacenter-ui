@@ -15,7 +15,7 @@ public final class RuntimeLayout {
     // Design-space bounds from the alpha extent, dividers and frames of ui_backgroundOverview.png.
     static final int LOWER_TOP = 1275, LOWER_BOTTOM = 1785;
     static final int OVERVIEW_LEFT = 108, OVERVIEW_RIGHT = 1745;
-    private static final int TRENDS_LEFT = 1758, TRENDS_RIGHT = 3058;
+    static final int TRENDS_LEFT = 1758, TRENDS_RIGHT = 3058;
     private static final int ALERTS_LEFT = 3074, ALERTS_RIGHT = 3679;
     // The Inkscape frame starts 9 px farther left at a canvas height of 1011 px.
     private static final float AISLE_LEFT_SHIFT = 9f / 1011;

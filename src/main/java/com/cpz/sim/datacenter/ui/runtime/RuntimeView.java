@@ -44,7 +44,6 @@ import processing.event.KeyEvent;
 import processing.event.MouseEvent;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -114,7 +113,7 @@ public final class RuntimeView implements AutoCloseable {
         this.canvasBackground = sketch.loadImage("data/img/ui_background.png");
         this.headerBackground = new HeaderBackground(sketch);
         this.footerBackground = sketch.loadImage("data/img/ui_backgroundFooter.png");
-        this.lowerBackground = loadLowerBackground(sketch);
+        this.lowerBackground = sketch.loadImage("data/img/ui_backgroundOverview.png");
         this.room = room;
         this.aisle = new AisleSelection(room, SelectedAisleConfig.load(sketch));
         this.session = session;
@@ -126,6 +125,7 @@ public final class RuntimeView implements AutoCloseable {
                 "lblSimulationTime", "lblSimulation", "lblSimulationValue"));
         labelCodes.addAll(SelectedAisleFooter.LABEL_CODES);
         labelCodes.addAll(GlobalOverviewPanel.labelCodes());
+        labelCodes.addAll(TrendsPanel.LABEL_CODES);
         var sharedLabels = SharedLabels.load(sketch, "data/config/labels.json", labelCodes);
         headerTitle = sharedLabels.get("lblTitle");
         headerFont = ResourceManager.createDefaultFont(sketch);
@@ -142,8 +142,6 @@ public final class RuntimeView implements AutoCloseable {
         wallClock = new WallClockLabels(dateLabel, timeLabel);
         footerLabel = sharedLabels.get("lblSimulation");
         footerValueLabel = sharedLabels.get("lblSimulationValue");
-        panelTitles.put(TRENDS, createLabel("TRENDSTitle", "TRENDS", layout.titleBounds(TRENDS), font,
-                sketch.height * .0141f, COLOR_WHITE_LABEL, HorizontalAlign.START));
         panelTitles.put(ALERTS, createLabel("ALERTSTitle", "ALERTS", layout.titleBounds(ALERTS), font,
                 sketch.height * .0141f, COLOR_WHITE_LABEL, HorizontalAlign.START));
         notifications = new NotificationManager(sketch, overlays);
@@ -168,8 +166,9 @@ public final class RuntimeView implements AutoCloseable {
         tooltips = new TooltipOverlayController(sketch, overlays);
         rackCoolingPanel = new RackCoolingPanel(sketch, session, room, tooltips);
         input.registerLayer(new TooltipInputLayer(1000, tooltips));
-        overviewPanel = new GlobalOverviewPanel(sketch, headerFont, session, sharedLabels);
-        trendsPanel = new TrendsPanel(sketch, font, layout, session);
+        var lowerOverlay = sketch.loadImage("data/img/ui_overlay.png");
+        overviewPanel = new GlobalOverviewPanel(sketch, headerFont, session, sharedLabels, lowerOverlay);
+        trendsPanel = new TrendsPanel(sketch, headerFont, session, sharedLabels, lowerOverlay);
         Button play = new Button(sketch, "", playbackBounds(0));
         play.setStyle(new PlaybackButtonStyle(sketch, clock));
         var speedConfig = JsonConfigSupport.loadRequiredObject(sketch, SPEED_BUTTONS_CONFIG, "speed buttons");
@@ -190,19 +189,6 @@ public final class RuntimeView implements AutoCloseable {
         updateStatus();
         mapPanel.refresh();
         select(room.initialRack());
-    }
-
-    private static PImage loadLowerBackground(PApplet sketch) {
-        var image = sketch.loadImage("data/img/ui_backgroundOverview.png");
-        image.loadPixels();
-        // Clear the baked CLASSIC chart guides and swatches inside Trends. The runtime chart draws its own.
-        int fill = image.pixels[1420 * image.width + 1800];
-        for (int y = 1424; y < 1744; y++) {
-            int row = y * image.width;
-            Arrays.fill(image.pixels, row + 1835, row + 3026, fill);
-        }
-        image.updatePixels();
-        return image;
     }
 
     private List<AisleNavigationButton> loadAisleNavigation() {
@@ -227,7 +213,6 @@ public final class RuntimeView implements AutoCloseable {
     private void changeAisle(int direction) { aisle.change(direction); refreshSelection(); }
     private void updateAisle() {
         var selected = aisle.selected();
-        trendsPanel.refresh(selected == null ? null : selected.code());
         aisleNavigation.get(0).button().setEnabled(aisle.canPrevious());
         aisleNavigation.get(1).button().setEnabled(aisle.canNext());
         aisleSelectionStatus = "";
@@ -332,7 +317,6 @@ public final class RuntimeView implements AutoCloseable {
             if (pointer.getType() == PointerEvent.Type.PRESS
                     && button.isEnabled() && button.canConsumePointerEvent(pointer)) break;
         }
-        trendsPanel.pointer(pointer);
     }
 
     public boolean closeAlertsOnEscape(KeyEvent event) {
@@ -409,7 +393,6 @@ public final class RuntimeView implements AutoCloseable {
             rackCoolingPanel.resize();
             overviewPanel.resize();
             overviewPanel.invalidateGraphRange(room.selected());
-            trendsPanel.resize(layout, layoutWidth, layoutHeight);
         }
     }
 
@@ -467,7 +450,7 @@ public final class RuntimeView implements AutoCloseable {
         rackPanel.draw(layout.resolve(SELECTED_RACK, layoutWidth, layoutHeight));
         rackCoolingPanel.draw();
         overviewPanel.draw(layout);
-        trendsPanel.draw();
+        trendsPanel.draw(layout, room.selected(), overviewPanel.temperatureRange());
         playback.forEach(Button::draw);
         alertsPanel.drawTrigger();
         overlays.getActiveOverlays().forEach(overlay -> overlay.getRender().run());

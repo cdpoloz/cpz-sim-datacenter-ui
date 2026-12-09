@@ -20,7 +20,7 @@ final class SelectedAisleStrip {
     private final PApplet sketch;
     private final PFont font;
     private final RuntimeSession session;
-    private List<TrendData.Sample> samples = List.of();
+    private List<TrendData.AisleSample> samples = List.of();
     private String airflow = NO_AIRFLOW;
 
     SelectedAisleStrip(PApplet sketch, PFont font, RuntimeSession session) {
@@ -36,7 +36,7 @@ final class SelectedAisleStrip {
                 .orElse(NO_AIRFLOW);
         int chartWidth = Math.max(0, (int) (strip.width() * (CHART_RIGHT - CHART_LEFT)));
         samples = aisle == null || chartWidth < 2 ? List.of()
-                : TrendData.project(session.recentHistory(chartWidth), TrendData.View.AISLE, aisle);
+                : TrendData.aisle(session.recentHistory(chartWidth), aisle);
     }
 
     void draw(ResolvedBounds strip) {
@@ -74,8 +74,8 @@ final class SelectedAisleStrip {
         sketch.strokeWeight(height * .005f);
         // CLASSIC draws one pixel per sample and starts with an empty frame until there is a segment.
         for (int i = 1; i < samples.size(); i++) {
-            double previous = samples.get(i - 1).first();
-            double current = samples.get(i).first();
+            double previous = samples.get(i - 1).averageTemperature();
+            double current = samples.get(i).averageTemperature();
             if (!Double.isFinite(previous) || !Double.isFinite(current)) continue;
             float from = max > min ? Math.clamp((float) ((previous - min) / (max - min)), 0, 1) : 0;
             float to = max > min ? Math.clamp((float) ((current - min) / (max - min)), 0, 1) : 0;

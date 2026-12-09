@@ -3,7 +3,7 @@ package com.cpz.sim.datacenter.ui.ui.render;
 import java.util.List;
 
 /** Display bounds shared by temperature curves and their four axis labels. */
-record TemperatureGraphRange(double minimum, double maximum) {
+public record TemperatureGraphRange(double minimum, double maximum) {
     static TemperatureGraphRange from(List<Double> values, double configuredMaximum) {
         double minimum = 0.0;
         double maximum = Double.isFinite(configuredMaximum) ? Math.max(20.0, configuredMaximum) : 80.0;
@@ -17,7 +17,7 @@ record TemperatureGraphRange(double minimum, double maximum) {
                 Math.ceil(maximum / 20.0) * 20.0);
     }
 
-    double tick(int index) {
+    public double tick(int index) {
         return minimum + (maximum - minimum) * index / 4.0;
     }
 }

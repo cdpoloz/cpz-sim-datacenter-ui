@@ -1,46 +1,43 @@
 package com.cpz.sim.datacenter.ui.runtime;
 
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
+import com.cpz.sim.datacenter.model.RackLocation;
+import com.cpz.sim.datacenter.model.ServerLocation;
+import com.cpz.sim.datacenter.snapshot.ServerTemperatureSnapshot;
+import com.cpz.sim.datacenter.ui.ui.MetricPresentation;
+
+import java.util.Comparator;
 import java.util.List;
 
-/** A bounded display projection of the recorder's snapshots; NaN denotes a gap. */
+/** Projects the recorded samples into the values shown by the history charts. */
 final class TrendData {
-    enum View { TEMPERATURE, AISLE, UTILIZATION, POWER }
-    record Sample(long tick, double first, double second, double third) { }
-    record Range(double min, double max) {
-        double fraction(double value) { return (value - min) / (max - min); }
+    record AisleSample(double averageTemperature) { }
+    record Sample(long tick, double server, double average, double air, double itWatts, double facilityWatts) { }
+
+    static List<AisleSample> aisle(List<DatacenterSimulationStepSnapshot> history, String aisle) {
+        return history.stream().map(step -> new AisleSample(step.operationalSnapshot().findServerGroup(aisle)
+                .filter(group -> group.hasOnlineServers()).map(group -> group.averageOnlineTemperatureCelsius())
+                .orElse(Double.NaN))).toList();
     }
 
-    static List<Sample> project(List<DatacenterSimulationStepSnapshot> history, View view, String aisle) {
-        return history.stream().map(step -> {
-            var s = step.operationalSnapshot();
-            double missing = Double.NaN;
-            return switch (view) {
-                case TEMPERATURE -> new Sample(step.tickIndex(),
-                        s.hasOnlineServers() ? s.averageOnlineServerTemperatureCelsius() : missing,
-                        s.hottestRackLocation().isPresent() ? s.hottestRackAverageTemperatureCelsius() : missing,
-                        s.roomAirTemperatureCelsius());
-                case AISLE -> new Sample(step.tickIndex(), aisle == null ? missing : s.findServerGroup(aisle)
-                        .filter(g -> g.hasOnlineServers()).map(g -> g.averageOnlineTemperatureCelsius()).orElse(missing), missing, missing);
-                case UTILIZATION -> new Sample(step.tickIndex(), s.hasOnlineServers() ? s.totalItUtilization() * 100 : missing, missing, missing);
-                case POWER -> new Sample(step.tickIndex(), s.currentItPowerWatts() / 1000,
-                        s.hasFacilityPowerData() ? s.totalFacilityPowerWatts() / 1000 : missing, missing);
-            };
-        }).toList();
+    static ServerLocation hottestServer(DatacenterSimulationStepSnapshot step, RackLocation rack) {
+        return step.temperatureSnapshot().servers().stream()
+                .filter(server -> server.location().rackLocation().equals(rack))
+                .max(Comparator.comparingDouble(ServerTemperatureSnapshot::temperatureCelsius))
+                .map(ServerTemperatureSnapshot::location).orElse(null);
     }
 
-    static Range range(List<Sample> samples) {
-        double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
-        for (var sample : samples) for (double value : new double[]{sample.first(), sample.second(), sample.third()}) {
-            if (Double.isFinite(value)) { min = Math.min(min, value); max = Math.max(max, value); }
-        }
-        if (!Double.isFinite(min)) return new Range(0, 1);
-        double padding = min == max ? Math.max(1, Math.abs(min) * .05) : (max - min) * .08;
-        // Axis text and coordinate mapping use the same rounded limits.
-        return new Range(Math.floor((min - padding) * 100) / 100, Math.ceil((max + padding) * 100) / 100);
+    static List<Sample> project(List<DatacenterSimulationStepSnapshot> history, ServerLocation selectedServer) {
+        return history.stream().map(step -> sample(step, selectedServer)).toList();
     }
 
-    static double xFraction(long tick, long first, long last) {
-        return first == last ? .5 : (double)(tick - first) / (last - first);
+    static Sample sample(DatacenterSimulationStepSnapshot step, ServerLocation selectedServer) {
+        var snapshot = step.operationalSnapshot();
+        double server = selectedServer == null ? Double.NaN : step.temperatureSnapshot().servers().stream()
+                .filter(sample -> sample.location().equals(selectedServer))
+                .mapToDouble(ServerTemperatureSnapshot::temperatureCelsius).findFirst().orElse(Double.NaN);
+        return new Sample(step.tickIndex(), server, MetricPresentation.onlineAverageTemperatureCelsius(snapshot),
+                snapshot.roomAirTemperatureCelsius(), snapshot.currentItPowerWatts(),
+                snapshot.totalFacilityPowerWatts());
     }
 }
