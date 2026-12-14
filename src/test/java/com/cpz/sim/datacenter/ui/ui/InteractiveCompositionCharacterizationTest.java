@@ -2,15 +2,18 @@ package com.cpz.sim.datacenter.ui.ui;
 
 import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
+import com.cpz.sim.datacenter.factory.TemperatureInputSourceFactory;
 import com.cpz.sim.datacenter.health.ServerAlertReason;
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
 import com.cpz.sim.datacenter.model.HardwareStatus;
+import com.cpz.sim.datacenter.model.RackLocation;
 import com.cpz.sim.datacenter.snapshot.CoolingUnitSnapshot;
 import com.cpz.sim.datacenter.snapshot.HealthSnapshot;
 import com.cpz.sim.datacenter.ui.runtime.RuntimeSession;
 import com.cpz.sim.datacenter.ui.simulation.CharacterizationScenario;
 import com.cpz.sim.datacenter.ui.simulation.SimulationContainer;
 import com.cpz.sim.datacenter.ui.simulation.SimulationManager;
+import com.cpz.sim.foundation.time.SimulationTick;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
 
@@ -42,6 +46,9 @@ class InteractiveCompositionCharacterizationTest {
 
     /** Shipped configuration: utilization-driven, coupled room air and five integrated rack units. */
     private static final Path SHIPPED = Path.of("data/config/datacenter.json");
+
+    /** Any rack of the shipped layout, used to compare the two telemetry granularities. */
+    private static final RackLocation SAMPLE_RACK = new RackLocation("C01", "R01");
 
     @TempDir
     Path directory;
@@ -134,6 +141,66 @@ class InteractiveCompositionCharacterizationTest {
             assertTrue(classicStep.coolingSnapshot().isPresent(), context);
         }
         assertEquals(4, classic.simulationHistory().size());
+    }
+
+    @ParameterizedTest(name = "temperature granularity {0}")
+    @ValueSource(strings = {"RACK", "AISLE"})
+    void temperatureDrivenStartupHonoursItsGranularityInBothCompositions(String granularity) throws IOException {
+        Path file = CharacterizationScenario.write(directory, "temperature-driven-" + granularity, root -> {
+            root.put("dataInputMode", "TEMPERATURE_DRIVEN");
+            root.put("temperatureInputGranularity", granularity);
+            // Observed telemetry admits neither the coupled room model nor dedicated rack cooling.
+            root.remove("roomAirTemperature");
+            root.remove("rackCooling");
+        });
+        var definition = new JsonDatacenterConfigLoader().load(file);
+        var properties = properties();
+        var classic = new SimulationContainer();
+        SimulationManager manager = ClassicSimulationFixture.start(classic, file, properties);
+        var runtime = new RuntimeSession(definition, properties);
+        // Independent oracle: the source the backend resolves for the configured granularity.
+        var configured = new TemperatureInputSourceFactory().create(definition);
+
+        for (int tick = 1; tick <= 3; tick++) {
+            if (tick > 1) {
+                classic.engine().step();
+                manager.updateSnapshots();
+                runtime.step();
+            }
+            var step = classic.simulationHistory().latest().orElseThrow();
+            String context = granularity + " tick " + tick;
+            assertEquals(tick, step.tickIndex(), context);
+            assertSameStep(runtime.snapshot(), step, context);
+
+            var engineTick = classic.engine().currentTick();
+            int compared = 0;
+            for (var server : step.temperatureSnapshot().servers()) {
+                // An operator-offline server keeps its stored temperature; telemetry never reaches it.
+                if (server.status() == HardwareStatus.OFFLINE) continue;
+                double observed = configured.temperatureCelsius(server.location().rackLocation(), engineTick);
+                assertEquals(observed, server.temperatureCelsius(), 0.0,
+                        context + " " + server.location() + ": the observed reading must survive the tick");
+                compared++;
+            }
+            assertTrue(compared > 0, context + ": no online server was compared");
+            assertTrue(step.operationalSnapshot().roomAirSnapshot().isEmpty(), context);
+            assertTrue(step.coupledThermalSnapshot().isEmpty(), context);
+            assertTrue(step.coolingSnapshot().isPresent(), context);
+        }
+
+        // Both granularities must resolve to different readings, or the configuration would be inert.
+        Path opposite = CharacterizationScenario.write(directory, "temperature-driven-opposite-" + granularity, root -> {
+            root.put("dataInputMode", "TEMPERATURE_DRIVEN");
+            root.put("temperatureInputGranularity", granularity.equals("RACK") ? "AISLE" : "RACK");
+            root.remove("roomAirTemperature");
+            root.remove("rackCooling");
+        });
+        var alternative = new TemperatureInputSourceFactory()
+                .create(new JsonDatacenterConfigLoader().load(opposite));
+        var sampleTick = new SimulationTick(1, Duration.ofMinutes(1), Duration.ofMinutes(1));
+        assertNotEquals(configured.temperatureCelsius(SAMPLE_RACK, sampleTick),
+                alternative.temperatureCelsius(SAMPLE_RACK, sampleTick),
+                granularity + ": the two granularities must not produce the same reading");
     }
 
     @Test

@@ -143,7 +143,8 @@ public class SimulationManager extends ApplicationComponent implements Initializ
         switch (dataInputMode) {
             case UTILIZATION_DRIVEN -> initializeUtilizationDrivenInput(fractalNoise);
             case POWER_DRIVEN -> initializePowerDrivenInput(fractalNoise);
-            case TEMPERATURE_DRIVEN -> initializeTemperatureDrivenInput(fractalNoise);
+            // The composition resolves the observed rack or aisle telemetry from the definition.
+            case TEMPERATURE_DRIVEN -> { }
         }
         simulationContainer.setClock(new SimulationClock(Duration.ofMinutes(1)));
     }
@@ -164,10 +165,6 @@ public class SimulationManager extends ApplicationComponent implements Initializ
                 simulationContainer.datacenterDefinition(), simulationContainer.datacenter(),
                 fractalNoise, 0.001, 0.20, 0.85);
         simulationContainer.setPowerInputSource(powerInputSource);
-    }
-
-    private void initializeTemperatureDrivenInput(FractalNoise fractalNoise) {
-        simulationContainer.setRackTemperatureInputSource(new SimulatedRackTemperatureInputSource());
     }
 
     private void initializeEngine() {

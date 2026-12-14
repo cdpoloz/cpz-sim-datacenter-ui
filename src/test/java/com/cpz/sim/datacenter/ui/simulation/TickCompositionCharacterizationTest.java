@@ -12,6 +12,7 @@ import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
 import com.cpz.sim.datacenter.input.DatacenterDataInputMode;
 import com.cpz.sim.datacenter.input.PowerInputGranularity;
 import com.cpz.sim.datacenter.snapshot.CoolingUnitSnapshot;
+import com.cpz.sim.datacenter.snapshot.EnergyConsumptionSnapshot;
 import com.cpz.sim.datacenter.snapshot.ServerEnergySnapshot;
 import com.cpz.sim.datacenter.system.CoolingSystem;
 import com.cpz.sim.datacenter.system.TemperatureSystem;
@@ -21,6 +22,7 @@ import com.cpz.sim.datacenter.ui.simulation.TickStageProbe.StageEffects;
 import com.cpz.sim.datacenter.workload.ConstantWorkloadSource;
 import com.cpz.sim.foundation.engine.SimulationEngine;
 import com.cpz.sim.foundation.time.SimulationClock;
+import com.cpz.sim.foundation.time.SimulationTick;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,7 +31,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,8 +55,25 @@ class TickCompositionCharacterizationTest {
     /** Above the configured throttling threshold and below the shutdown threshold of the demo. */
     private static final double THROTTLING_CELSIUS = 95.0;
 
-    /** One simulated minute expressed in hours, used to check the energy ledger independently. */
-    private static final double TICK_HOURS = 1.0 / 60.0;
+    /**
+     * Absolute slack of the energy comparisons, in watt-hours.
+     *
+     * <p>The ledger adds {@code sum(float power) * seconds / 3600} in double precision and the
+     * expectation repeats that arithmetic over the same published values in the same order, so the
+     * only difference is double rounding, around 1e-16 relative. This floor keeps the comparison
+     * meaningful when the expected increment is zero or near it, where a relative slack vanishes:
+     * 1e-9 Wh is 3.6 microjoules, far below any real double counting.</p>
+     */
+    private static final double ENERGY_ABSOLUTE_TOLERANCE_WH = 1e-9;
+
+    /**
+     * Relative slack of the energy comparisons.
+     *
+     * <p>Applied to the magnitude being compared, so the accumulated ledger keeps the same margin
+     * as it grows. Seven orders of magnitude above the rounding actually observed, and far below
+     * the smallest error a miscounted tick would produce.</p>
+     */
+    private static final double ENERGY_RELATIVE_TOLERANCE = 1e-9;
 
     @TempDir
     Path directory;
@@ -110,7 +132,8 @@ class TickCompositionCharacterizationTest {
                 Double.isNaN(first.operationalSnapshot().roomAirTemperatureCelsius()), context);
         assertEquals(1, first.tickIndex(), context);
         assertEquals(60.0, first.elapsedSeconds(), 0.0, context);
-        assertEnergyLedgerMatchesPublishedPower(first, 1, context);
+        var ledger = new EnergyLedgerCheck(context);
+        ledger.verify(first, probe.currentTick(), 1);
 
         harness.primeHealthStage();
         DatacenterSimulationStepSnapshot second = harness.step();
@@ -119,20 +142,27 @@ class TickCompositionCharacterizationTest {
         assertEquals(coolingStage, probe.singlePositionWhere(StageEffects::coolingCapture, "captures cooling"), context);
         assertEquals(statusStage, probe.singlePositionWhere(StageEffects::hardwareStatus, "publishes status"), context);
         assertEquals(energyStage, probe.singlePositionWhere(StageEffects::accumulatedEnergy, "accumulates energy"), context);
-        assertEnergyLedgerMatchesPublishedPower(second, 2, context);
+        ledger.verify(second, probe.currentTick(), 2);
         assertNotSame(first.coolingSnapshot().orElseThrow(), second.coolingSnapshot().orElseThrow(), context);
         assertEquals(2, harness.recorder().history().size(), context);
+        assertTrue(ledger.expectedAccumulatedWh() > 0.0, context + ": " + ledger.trace());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("resetScenarios")
-    void engineResetReplaysTheFirstTickWithTheSameObservables(CharacterizationScenario scenario) throws IOException {
+    void engineResetReplaysTheFirstTicksWithTheSameObservablesAndLedger(CharacterizationScenario scenario)
+            throws IOException {
         var harness = scenario.harness(directory);
+        var ledger = new EnergyLedgerCheck(scenario.id());
         if (scenario.thermalProtection()) harness.primeTemperatures(THROTTLING_CELSIUS);
         harness.primeHealthStage();
-        DatacenterSimulationStepSnapshot original = harness.step();
+        DatacenterSimulationStepSnapshot originalFirst = harness.step();
+        ledger.verify(originalFirst, harness.engine().currentTick(), 1);
         harness.primeHealthStage();
-        harness.step();
+        DatacenterSimulationStepSnapshot originalSecond = harness.step();
+        ledger.verify(originalSecond, harness.engine().currentTick(), 2);
+        double originalAccumulatedWh = ledger.expectedAccumulatedWh();
+        assertTrue(originalAccumulatedWh > 0.0, scenario.id() + ": the original run must consume energy");
 
         harness.engine().reset();
         assertEquals(java.util.stream.IntStream.range(0, scenario.expectedSystemCount()).boxed().toList(),
@@ -140,12 +170,70 @@ class TickCompositionCharacterizationTest {
         harness.recorder().clear();
         assertTrue(harness.composition().coolingSnapshot().isEmpty(), scenario.id() + ": reset clears the cooling capture");
         assertTrue(harness.composition().coupledThermalSnapshot().isEmpty(), scenario.id() + ": reset clears the thermal capture");
+        assertEquals(0.0, harness.composition().energySystem().getConsumedEnergyWh(), 0.0,
+                scenario.id() + ": reset returns the energy ledger to zero");
+        ledger.restart();
 
         if (scenario.thermalProtection()) harness.primeTemperatures(THROTTLING_CELSIUS);
         harness.primeHealthStage();
-        DatacenterSimulationStepSnapshot replayed = harness.step();
+        DatacenterSimulationStepSnapshot replayedFirst = harness.step();
         assertEquals(scenario.expectedStages(), harness.engine().lastTickStages(), scenario.id());
-        assertSameObservables(original, replayed, scenario.id() + ": replayed first tick");
+        ledger.verify(replayedFirst, harness.engine().currentTick(), 1);
+        harness.primeHealthStage();
+        DatacenterSimulationStepSnapshot replayedSecond = harness.step();
+        ledger.verify(replayedSecond, harness.engine().currentTick(), 2);
+
+        assertSameObservables(originalFirst, replayedFirst, scenario.id() + ": replayed first tick");
+        assertSameObservables(originalSecond, replayedSecond, scenario.id() + ": replayed second tick");
+        assertEquals(originalAccumulatedWh, ledger.expectedAccumulatedWh(), energyTolerance(originalAccumulatedWh),
+                scenario.id() + ": accumulated energy after reset " + ledger.trace());
+    }
+
+    @Test
+    void doublingTheSecondTickEnergyPassedTheRemovedBoundAndIsNowDetected() throws IOException {
+        var scenario = CharacterizationScenario.named("UTILIZATION-legacy-SERVER-unprotected");
+        var harness = scenario.harness(directory);
+        harness.primeHealthStage();
+        DatacenterSimulationStepSnapshot first = harness.step();
+        SimulationTick firstTick = harness.engine().currentTick();
+        harness.primeHealthStage();
+        DatacenterSimulationStepSnapshot second = harness.step();
+        SimulationTick secondTick = harness.engine().currentTick();
+
+        // The genuine captures must pass unchanged.
+        var honest = new EnergyLedgerCheck(scenario.id() + " honest");
+        honest.verify(first, firstTick, 1);
+        honest.verify(second, secondTick, 2);
+
+        double publishedWatts = publishedItPowerWatts(second);
+        double honestIncrementWh = publishedWatts * secondTick.deltaSeconds() / 3600.0;
+        DatacenterSimulationStepSnapshot doubleCounted = withConsumedEnergy(second,
+                second.energySnapshot().consumedEnergyWh() + honestIncrementWh);
+
+        // The removed rule only demanded that the ledger reach the energy of the last tick alone,
+        // so counting that tick twice satisfied it comfortably.
+        double removedLowerBoundWh = publishedWatts * secondTick.deltaSeconds() / 3600.0;
+        assertTrue(doubleCounted.energySnapshot().consumedEnergyWh() >= removedLowerBoundWh - removedLowerBoundWh * 1e-9,
+                "the removed lower bound would have accepted the double count: "
+                        + doubleCounted.energySnapshot().consumedEnergyWh() + " Wh >= " + removedLowerBoundWh + " Wh");
+
+        var detecting = new EnergyLedgerCheck(scenario.id() + " double counted");
+        detecting.verify(first, firstTick, 1);
+        AssertionError failure = assertThrows(AssertionError.class,
+                () -> detecting.verify(doubleCounted, secondTick, 2),
+                "the per-tick increment must reject a duplicated tick");
+        assertTrue(failure.getMessage().contains("increment Wh"), failure.getMessage());
+    }
+
+    /** Rebuilds a capture with a different published ledger, leaving every other value untouched. */
+    private static DatacenterSimulationStepSnapshot withConsumedEnergy(
+            DatacenterSimulationStepSnapshot snapshot, double consumedEnergyWh) {
+        var energy = snapshot.energySnapshot();
+        return new DatacenterSimulationStepSnapshot(
+                new EnergyConsumptionSnapshot(energy.tickIndex(), energy.elapsedSeconds(),
+                        energy.totalItPowerWatts(), consumedEnergyWh, energy.servers()),
+                snapshot.temperatureSnapshot(), snapshot.healthSnapshot(), snapshot.coolingSnapshot(),
+                snapshot.operationalSnapshot(), snapshot.coupledThermalSnapshot());
     }
 
     @Test
@@ -305,31 +393,111 @@ class TickCompositionCharacterizationTest {
         var scenario = CharacterizationScenario.named("POWER-legacy-SERVER-unprotected")
                 .withPowerInputGranularity(PowerInputGranularity.valueOf(granularity));
         var harness = scenario.harness(directory);
+        var ledger = new EnergyLedgerCheck("power-driven " + granularity);
         harness.primeHealthStage();
         var first = harness.step();
         assertEquals(scenario.expectedStages(), harness.engine().lastTickStages(), granularity);
         assertEquals(scenario.expectedSystemCount(), harness.engine().systemCount(), granularity);
         assertTrue(first.energySnapshot().totalItPowerWatts() > 0, granularity);
-        assertEnergyLedgerMatchesPublishedPower(first, 1, "power-driven " + granularity);
+        ledger.verify(first, harness.engine().currentTick(), 1);
+        harness.primeHealthStage();
+        ledger.verify(harness.step(), harness.engine().currentTick(), 2);
     }
 
     /**
-     * Checks the accumulated ledger against the published per-server power of the same ticks.
+     * Verifies the published energy ledger tick by tick against the power each capture publishes.
      *
-     * <p>The ledger is produced by the energy stage; the comparison value is rebuilt from the
-     * per-server power each capture publishes, so the expectation does not reuse the ledger.</p>
+     * <p>One instance follows one simulation. It keeps the expected total it accumulates itself and
+     * the last value the ledger published as two separate quantities, so a tick is checked twice:
+     * its increment against the power and duration of that tick, and the running total against the
+     * independent sum of every expected increment since zero. Neither expectation reads the ledger
+     * it is checking.</p>
+     *
+     * <p>Only server power is counted, including thermal standby, because the ledger is the IT
+     * energy ledger; room and rack cooling are published separately and are excluded here.</p>
      */
-    private static void assertEnergyLedgerMatchesPublishedPower(
-            DatacenterSimulationStepSnapshot snapshot, int expectedTick, String context) {
-        assertEquals(expectedTick, snapshot.energySnapshot().tickIndex(), context);
-        double published = snapshot.energySnapshot().servers().stream()
+    private static final class EnergyLedgerCheck {
+
+        private final String context;
+        private final double configuredStepSeconds;
+        private final List<String> trace = new ArrayList<>();
+        private double expectedAccumulatedWh;
+        private double lastPublishedWh;
+        private double previousElapsedSeconds;
+
+        EnergyLedgerCheck(String context) {
+            this.context = context;
+            Duration step = CharacterizationScenario.tickDuration();
+            this.configuredStepSeconds = step.toSeconds() + step.toNanosPart() / 1_000_000_000.0;
+        }
+
+        /**
+         * Verifies one completed tick.
+         *
+         * @param snapshot capture of the completed tick
+         * @param tick the tick the engine just executed, read without advancing it again
+         * @param expectedTickIndex index this tick must carry
+         */
+        void verify(DatacenterSimulationStepSnapshot snapshot, SimulationTick tick, long expectedTickIndex) {
+            var energy = snapshot.energySnapshot();
+            String where = context + " tick " + expectedTickIndex;
+            assertEquals(expectedTickIndex, energy.tickIndex(), where + ": tick index");
+            assertEquals(expectedTickIndex, tick.index(), where + ": engine tick index");
+
+            double stepSeconds = tick.deltaSeconds();
+            assertTrue(stepSeconds > 0.0, where + ": step duration must be positive but was " + stepSeconds);
+            assertEquals(configuredStepSeconds, stepSeconds, 0.0, where + ": step duration");
+            // The duration of this step alone, never the accumulated simulated time.
+            assertEquals(stepSeconds, energy.elapsedSeconds() - previousElapsedSeconds, 1e-9,
+                    where + ": simulated time must advance by exactly one step");
+
+            double publishedWatts = publishedItPowerWatts(snapshot);
+            String magnitudes = " (" + stepSeconds + " s, " + publishedWatts + " W published)";
+            double expectedIncrementWh = publishedWatts * stepSeconds / 3600.0;
+            double actualIncrementWh = energy.consumedEnergyWh() - lastPublishedWh;
+            assertEquals(expectedIncrementWh, actualIncrementWh, energyTolerance(expectedIncrementWh),
+                    where + magnitudes + ": increment Wh");
+
+            expectedAccumulatedWh += expectedIncrementWh;
+            assertEquals(expectedAccumulatedWh, energy.consumedEnergyWh(), energyTolerance(expectedAccumulatedWh),
+                    where + magnitudes + ": accumulated Wh");
+
+            trace.add(String.format(Locale.ROOT,
+                    "tick %d | %.4f W | %.1f s | increment %.9f / %.9f Wh | accumulated %.9f / %.9f Wh",
+                    expectedTickIndex, publishedWatts, stepSeconds, expectedIncrementWh, actualIncrementWh,
+                    expectedAccumulatedWh, energy.consumedEnergyWh()));
+            lastPublishedWh = energy.consumedEnergyWh();
+            previousElapsedSeconds = energy.elapsedSeconds();
+        }
+
+        /** Returns to the state of a simulation that has not run a tick yet. */
+        void restart() {
+            expectedAccumulatedWh = 0.0;
+            lastPublishedWh = 0.0;
+            previousElapsedSeconds = 0.0;
+            trace.add("engine reset");
+        }
+
+        /** Returns the independently accumulated expectation, in watt-hours. */
+        double expectedAccumulatedWh() {
+            return expectedAccumulatedWh;
+        }
+
+        /** Returns one expected/actual line per verified tick, for diagnostics only. */
+        List<String> trace() {
+            return List.copyOf(trace);
+        }
+    }
+
+    /** Sums the server power one capture publishes, thermal standby included, in double precision. */
+    private static double publishedItPowerWatts(DatacenterSimulationStepSnapshot snapshot) {
+        return snapshot.energySnapshot().servers().stream()
                 .mapToDouble(ServerEnergySnapshot::currentPowerWatts).sum();
-        // The ledger integrates one simulated minute per tick; earlier ticks are not observable here.
-        double atLeast = published * TICK_HOURS;
-        assertTrue(snapshot.energySnapshot().consumedEnergyWh() >= atLeast - atLeast * 1e-9,
-                context + ": ledger " + snapshot.energySnapshot().consumedEnergyWh() + " < last tick " + atLeast);
-        if (expectedTick == 1)
-            assertEquals(atLeast, snapshot.energySnapshot().consumedEnergyWh(), atLeast * 1e-9 + 1e-9, context);
+    }
+
+    /** Returns the slack allowed for an energy comparison of the given magnitude. */
+    private static double energyTolerance(double magnitudeWh) {
+        return ENERGY_ABSOLUTE_TOLERANCE_WH + Math.abs(magnitudeWh) * ENERGY_RELATIVE_TOLERANCE;
     }
 
     private static void assertSameObservables(
