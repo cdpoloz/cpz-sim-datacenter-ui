@@ -116,7 +116,7 @@ public class RoomPanelUpdater extends ApplicationComponent {
                 .get(rackIndicatorCode.replace("indRack", "indRackCooling"));
         if (coolingIndicator != null) {
             // Identify installed equipment, independently of its current ON/OFF state.
-            coolingIndicator.setOn(simulationContainer.thermalPipeline().rackCoolingSystem()
+            coolingIndicator.setOn(simulationContainer.composition().rackCoolingSystem()
                     .flatMap(system -> system.findUnitForRack(location)).isPresent());
         }
     }

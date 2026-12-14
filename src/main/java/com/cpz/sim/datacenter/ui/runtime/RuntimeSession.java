@@ -22,7 +22,7 @@ import com.cpz.utils.noise.*;
 import java.time.Duration;
 import java.util.*;
 
-/** Runtime-only composition of the same backend systems used by the classic mode. */
+/** Runtime-only wiring around the same backend tick composition the classic mode registers. */
 public final class RuntimeSession {
     private final SimulationEngine engine;
     private final DatacenterSimulationHistoryRecorder recorder;
@@ -37,9 +37,8 @@ public final class RuntimeSession {
     private final float rackCoolingTooltipTextSize;
     private final Map<com.cpz.sim.datacenter.model.ServerLocation, com.cpz.sim.datacenter.model.ServerRole> serverRoles;
     private final DatacenterDefinition definition;
-    private final CoolingSystem cooling;
+    private final DatacenterSimulationComposition composition;
     private final List<Unit> coolingUnits;
-    private final SimulationThermalPipeline thermalPipeline;
     record Unit(String code, CoolingUnitType type) { }
     record RackCooling(RackCoolingUnitDefinition definition, boolean enabled, double electricalWatts,
                        Optional<RackCoolingUnitThermalSnapshot> lastTick) { }
@@ -59,15 +58,6 @@ public final class RuntimeSession {
         var dc = new DatacenterFactory().create(definition);
         serverRoles = dc.getServers().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
                 com.cpz.sim.datacenter.model.Server::getLocation, com.cpz.sim.datacenter.model.Server::getRole));
-        var options = new TemperatureSystemOptionsFactory().create(definition);
-        range = new TemperatureRangeCalculator().calculate(dc, options);
-        cooling = new CoolingSystem(new CoolingConfigurationFactory().create(definition, dc)
-                .orElseThrow(() -> new IllegalStateException("The datacenter configuration does not contain a cooling block.")));
-        coolingUnits = cooling.configuration().units().stream()
-                .filter(unit -> unit.type() == CoolingUnitType.SUPPLY || unit.type() == CoolingUnitType.EXHAUST)
-                .map(unit -> new Unit(unit.code(), unit.type())).toList();
-        var reference = new CoolingSnapshotTemperatureReferenceProvider(cooling.configuration());
-        var temperature = new TemperatureSystem(dc, options, new SimpleServerTemperatureModel(), reference);
         var noise = new FractalNoise(new PerlinNoise(1234L), 5, 1.0f, 2.0f, 0.5f);
         WorkloadSource workload = null;
         ServerPowerInputSource power = null;
@@ -77,11 +67,13 @@ public final class RuntimeSession {
             case TEMPERATURE_DRIVEN -> { }
         }
         engine = new SimulationEngine(new SimulationClock(Duration.ofMinutes(1)));
-        var pipeline = new SimulationThermalPipeline(engine, definition, dc, temperature, options, cooling, reference, workload, power);
-        thermalPipeline = pipeline;
-        var health = new ServerHealthSystem(dc, temperature, ServerHealthOptionsLoader.load(props));
-        var energy = new EnergyConsumptionSystem(dc);
-        engine.register(health); engine.register(energy);
+        // The explicit overload keeps the thresholds this view reads from its properties file.
+        composition = new DatacenterSimulationCompositionFactory().register(engine, definition, dc, workload, power,
+                ServerHealthOptionsLoader.load(props));
+        range = new TemperatureRangeCalculator().calculate(dc, composition.temperatureSystemOptions());
+        coolingUnits = composition.coolingSystem().configuration().units().stream()
+                .filter(unit -> unit.type() == CoolingUnitType.SUPPLY || unit.type() == CoolingUnitType.EXHAUST)
+                .map(unit -> new Unit(unit.code(), unit.type())).toList();
         var aisles = definition.layout().hotAisles();
         var groups = aisles == null ? List.<ServerGroupDefinition>of() : aisles.stream()
                 .map(aisle -> new ServerGroupDefinition(aisle.code(), dc.getServers().stream()
@@ -89,10 +81,12 @@ public final class RuntimeSession {
                         .filter(location -> aisle.columns().contains(location.column()))
                         .collect(java.util.stream.Collectors.toUnmodifiableSet())))
                 .toList();
-        recorder = new DatacenterSimulationHistoryRecorder(new EnergyConsumptionSnapshotProvider(dc, energy),
-                new TemperatureSnapshotProvider(dc, temperature, options), new HealthSnapshotProvider(dc, health, temperature),
-                new DatacenterOperationalSnapshotProvider(dc, groups), pipeline::coolingSnapshot,
-                new DatacenterSimulationHistory(), Optional.empty(), pipeline::coupledThermalSnapshot);
+        recorder = new DatacenterSimulationHistoryRecorder(
+                new EnergyConsumptionSnapshotProvider(dc, composition.energySystem()),
+                new TemperatureSnapshotProvider(dc, composition.temperatureSystem(), composition.temperatureSystemOptions()),
+                new HealthSnapshotProvider(dc, composition.healthSystem(), composition.temperatureSystem()),
+                new DatacenterOperationalSnapshotProvider(dc, groups), composition::coolingSnapshot,
+                new DatacenterSimulationHistory(), Optional.empty(), composition::coupledThermalSnapshot);
         step(); // As in the classic mode, establish thermal state before the first frame.
     }
     public void step() { engine.step(); snapshot = recorder.record(engine.currentTick()); }
@@ -108,10 +102,10 @@ public final class RuntimeSession {
     UiFormatContainer overviewFormats() { return overviewFormats; }
     DatacenterDefinition definition() { return definition; }
     List<Unit> coolingUnits() { return coolingUnits; }
-    List<com.cpz.sim.datacenter.cooling.CoolingZoneDefinition> coolingZones() { return cooling.configuration().zones(); }
-    boolean coolingEnabled(String code) { return cooling.isEnabled(code); }
-    void setCoolingEnabled(String code, boolean enabled) { cooling.setEnabled(code, enabled); }
-    long coolingActive(CoolingUnitType type) { return coolingUnits().stream().filter(u -> u.type() == type && cooling.isEnabled(u.code())).count(); }
+    List<com.cpz.sim.datacenter.cooling.CoolingZoneDefinition> coolingZones() { return composition.coolingSystem().configuration().zones(); }
+    boolean coolingEnabled(String code) { return composition.coolingSystem().isEnabled(code); }
+    void setCoolingEnabled(String code, boolean enabled) { composition.coolingSystem().setEnabled(code, enabled); }
+    long coolingActive(CoolingUnitType type) { return coolingUnits().stream().filter(u -> u.type() == type && coolingEnabled(u.code())).count(); }
     boolean coolingGroupEnabled(CoolingUnitType type) {
         return coolingUnits.stream().anyMatch(unit -> unit.type() == type && coolingEnabled(unit.code()));
     }
@@ -119,19 +113,19 @@ public final class RuntimeSession {
         setCoolingGroup(type, !coolingGroupEnabled(type));
     }
     void setCoolingGroup(CoolingUnitType type, boolean enabled) {
-        coolingUnits().stream().filter(u -> u.type() == type).forEach(u -> cooling.setEnabled(u.code(), enabled));
+        coolingUnits().stream().filter(u -> u.type() == type).forEach(u -> setCoolingEnabled(u.code(), enabled));
     }
     float rackCoolingTooltipTextSize() { return rackCoolingTooltipTextSize; }
-    boolean rackCoolingAvailable() { return thermalPipeline.rackCoolingSystem().isPresent(); }
+    boolean rackCoolingAvailable() { return composition.rackCoolingSystem().isPresent(); }
     Optional<RackCooling> rackCooling(RackLocation location) {
         if (location == null) return Optional.empty();
-        return thermalPipeline.rackCoolingSystem().flatMap(system -> system.findUnitForRack(location).map(unit ->
+        return composition.rackCoolingSystem().flatMap(system -> system.findUnitForRack(location).map(unit ->
                 new RackCooling(unit, system.isEnabled(unit.code()), system.currentElectricalPowerWatts(unit.code()),
                         snapshot.operationalSnapshot().rackCoolingSnapshot().flatMap(s -> s.findRack(location)))));
     }
     void setRackCooling(RackLocation location, boolean enabled) {
         if (location == null) return;
-        thermalPipeline.rackCoolingSystem().ifPresent(system -> system.findUnitForRack(location)
+        composition.rackCoolingSystem().ifPresent(system -> system.findUnitForRack(location)
                 .ifPresent(unit -> system.setEnabled(unit.code(), enabled)));
     }
 }

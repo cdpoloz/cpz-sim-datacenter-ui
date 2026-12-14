@@ -1,9 +1,12 @@
 package com.cpz.sim.datacenter.ui.ui;
 
+import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
+import com.cpz.sim.datacenter.health.ServerAlertReason;
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
 import com.cpz.sim.datacenter.model.HardwareStatus;
 import com.cpz.sim.datacenter.snapshot.CoolingUnitSnapshot;
+import com.cpz.sim.datacenter.snapshot.HealthSnapshot;
 import com.cpz.sim.datacenter.ui.runtime.RuntimeSession;
 import com.cpz.sim.datacenter.ui.simulation.CharacterizationScenario;
 import com.cpz.sim.datacenter.ui.simulation.SimulationContainer;
@@ -211,6 +214,57 @@ class InteractiveCompositionCharacterizationTest {
         var runtime = assertThrows(IllegalArgumentException.class, () -> new RuntimeSession(definition, properties));
         assertEquals(classic.getMessage(), runtime.getMessage(), "both compositions reject it on the same route");
         assertTrue(classic.getMessage().contains("TEMPERATURE_DRIVEN"), classic.getMessage());
+    }
+
+    @Test
+    void propertyHealthThresholdsReachBothCompositions() throws IOException {
+        var definition = new JsonDatacenterConfigLoader().load(SHIPPED);
+        // The shipped datacenter declares no health block, so backend defaults would apply instead
+        // of the properties file if either composition resolved the thresholds from the definition.
+        assertNull(definition.health(), "the thresholds under test can only come from the properties file");
+
+        HealthSnapshot shipped = healthOf(definition, properties());
+        assertEquals(SHIPPED_REFERENCE.getFirst().alertServers(), shipped.alertServerCount(), "shipped thresholds");
+        assertEquals(0, shipped.countByReason(ServerAlertReason.HIGH_TEMPERATURE),
+                "no server is near the shipped 80 °C threshold on the first tick");
+
+        var hotter = properties();
+        hotter.setProperty("simulation.health.temperature.alert-threshold-celsius", "25.0");
+        hotter.setProperty("simulation.health.temperature.recovery-threshold-celsius", "20.0");
+        hotter.setProperty("simulation.health.temperature.critical-alert-threshold-celsius", "28.0");
+        hotter.setProperty("simulation.health.temperature.critical-recovery-threshold-celsius", "26.0");
+        HealthSnapshot lowered = healthOf(definition, hotter);
+        assertTrue(lowered.countByReason(ServerAlertReason.HIGH_TEMPERATURE) > 0,
+                "a 25 °C threshold must flag servers the backend defaults would not");
+        assertEquals(shipped.countByReason(ServerAlertReason.HIGH_UTILIZATION),
+                lowered.countByReason(ServerAlertReason.HIGH_UTILIZATION),
+                "only the temperature axis moved");
+
+        var busier = properties();
+        busier.setProperty("simulation.health.utilization.alert-threshold", "0.20");
+        busier.setProperty("simulation.health.utilization.recovery-threshold", "0.10");
+        HealthSnapshot sensitive = healthOf(definition, busier);
+        assertTrue(sensitive.countByReason(ServerAlertReason.HIGH_UTILIZATION)
+                        > shipped.countByReason(ServerAlertReason.HIGH_UTILIZATION),
+                "a 0.20 threshold must flag servers the shipped 0.90 one would not");
+        assertEquals(0, sensitive.countByReason(ServerAlertReason.HIGH_TEMPERATURE), "only the utilization axis moved");
+    }
+
+    /**
+     * Starts both compositions with the same properties and returns the health capture they agree on.
+     *
+     * <p>Comparing the whole step keeps CLASSIC and RUNTIME parity under test for every threshold
+     * set, not only for the shipped one.</p>
+     */
+    private static HealthSnapshot healthOf(DatacenterDefinition definition, Properties properties) {
+        var classic = new SimulationContainer();
+        ClassicSimulationFixture.start(classic, SHIPPED, properties);
+        var runtime = new RuntimeSession(definition, properties);
+        var classicStep = classic.simulationHistory().latest().orElseThrow();
+        assertSameStep(runtime.snapshot(), classicStep, "health thresholds "
+                + properties.getProperty("simulation.health.utilization.alert-threshold") + " / "
+                + properties.getProperty("simulation.health.temperature.alert-threshold-celsius"));
+        return classicStep.healthSnapshot();
     }
 
     @Test

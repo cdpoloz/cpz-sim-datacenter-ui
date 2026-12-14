@@ -41,16 +41,34 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class SimulationThermalPipelineTest {
+/**
+ * Drives the backend composition through the configurations the UI ships and generates.
+ *
+ * <p>The fixture assembles what both interactive modes assemble: one registered
+ * {@link DatacenterSimulationComposition} plus the history recorder wired to the systems it
+ * exposes. The physics, the captures and the operator controls are those of the shipped
+ * configuration, not a reimplementation of the tick.</p>
+ */
+class SimulationCompositionIntegrationTest {
 
     @TempDir
     Path directory;
 
-    private record Fixture(DatacenterDefinition definition, Datacenter datacenter,
-                           TemperatureSystem temperatures, SimulationEngine engine,
-                           SimulationThermalPipeline pipeline, DatacenterSimulationHistoryRecorder recorder, CoolingSystem cooling) {
+    private record Fixture(DatacenterDefinition definition, Datacenter datacenter, SimulationEngine engine,
+                           DatacenterSimulationComposition composition, DatacenterSimulationHistoryRecorder recorder) {
+
         DatacenterSimulationStepSnapshot step() {
             return recorder.record(engine.step());
+        }
+
+        /** Returns the effective per-server thermal state store of the registered composition. */
+        TemperatureSystem temperatures() {
+            return composition.temperatureSystem();
+        }
+
+        /** Returns the effective room cooling controls of the registered composition. */
+        CoolingSystem cooling() {
+            return composition.coolingSystem();
         }
     }
 
@@ -89,23 +107,18 @@ class SimulationThermalPipelineTest {
 
     private Fixture fixture(DatacenterDefinition definition) {
         var dc = new DatacenterFactory().create(definition);
-        var options = new TemperatureSystemOptionsFactory().create(definition);
-        var cooling = new CoolingSystem(new CoolingConfigurationFactory().create(definition, dc).orElseThrow());
-        var reference = new CoolingSnapshotTemperatureReferenceProvider(cooling.configuration());
-        var temperatures = new TemperatureSystem(dc, options, new SimpleServerTemperatureModel(), reference);
         var engine = new SimulationEngine(new SimulationClock(Duration.ofMinutes(1)));
-        var pipeline = new SimulationThermalPipeline(engine, definition, dc, temperatures, options, cooling,
-                reference, new ConstantWorkloadSource(0.5),
-                (server, tick) -> (server.getConfig().idlePowerWatts() + server.getConfig().maxPowerWatts()) / 2.0);
-        var health = new ServerHealthSystem(dc, temperatures, ServerHealthOptions.defaults());
-        var energy = new EnergyConsumptionSystem(dc);
-        engine.register(health);
-        engine.register(energy);
-        var recorder = new DatacenterSimulationHistoryRecorder(new EnergyConsumptionSnapshotProvider(dc, energy),
-                new TemperatureSnapshotProvider(dc, temperatures, options), new HealthSnapshotProvider(dc, health, temperatures),
-                new DatacenterOperationalSnapshotProvider(dc), pipeline::coolingSnapshot,
-                new DatacenterSimulationHistory(), Optional.empty(), pipeline::coupledThermalSnapshot);
-        return new Fixture(definition, dc, temperatures, engine, pipeline, recorder, cooling);
+        var composition = new DatacenterSimulationCompositionFactory().register(engine, definition, dc,
+                new ConstantWorkloadSource(0.5),
+                (server, tick) -> (server.getConfig().idlePowerWatts() + server.getConfig().maxPowerWatts()) / 2.0,
+                ServerHealthOptions.defaults());
+        var recorder = new DatacenterSimulationHistoryRecorder(
+                new EnergyConsumptionSnapshotProvider(dc, composition.energySystem()),
+                new TemperatureSnapshotProvider(dc, composition.temperatureSystem(), composition.temperatureSystemOptions()),
+                new HealthSnapshotProvider(dc, composition.healthSystem(), composition.temperatureSystem()),
+                new DatacenterOperationalSnapshotProvider(dc), composition::coolingSnapshot,
+                new DatacenterSimulationHistory(), Optional.empty(), composition::coupledThermalSnapshot);
+        return new Fixture(definition, dc, engine, composition, recorder);
     }
 
     @Test
@@ -138,7 +151,7 @@ class SimulationThermalPipelineTest {
     void actualDemoJsonActivatesConfiguredProtection() throws Exception {
         var f = fixture(new JsonDatacenterConfigLoader().load(Path.of("data/config/datacenter.json")));
         assertTrue(f.datacenter.getServers().stream().allMatch(server -> server.getConfig().thermalProtection().enabled()));
-        f.datacenter.getServers().forEach(server -> f.temperatures.setTemperatureCelsius(server.getCode(), 110));
+        f.datacenter.getServers().forEach(server -> f.temperatures().setTemperatureCelsius(server.getCode(), 110));
         var capture = f.step();
         assertTrue(capture.healthSnapshot().servers().stream()
                 .filter(server -> server.thermalProtectionState() == com.cpz.sim.datacenter.model.ThermalProtectionState.SHUTDOWN)
@@ -159,7 +172,7 @@ class SimulationThermalPipelineTest {
                 original.temperature(), original.health(), original.cooling(), original.dataInputMode(),
                 original.powerInputGranularity(), original.temperatureInputGranularity(), original.roomAirTemperature(), original.rackCooling());
         var f = fixture(configured);
-        f.datacenter.getServers().forEach(server -> f.temperatures.setTemperatureCelsius(server.getCode(), 95));
+        f.datacenter.getServers().forEach(server -> f.temperatures().setTemperatureCelsius(server.getCode(), 95));
         f.step();
         var online = f.datacenter.getServers().stream().filter(server -> server.getStatus() != HardwareStatus.OFFLINE).toList();
         assertFalse(online.isEmpty());
@@ -174,8 +187,8 @@ class SimulationThermalPipelineTest {
     void coupledUiPipelineCapturesAirCoolingHistoryAndResetsWithoutDuplicateThermalOwners(String mode) throws Exception {
         var f = fixture(mode, true, "RACK");
         assertEquals(mode.equals("UTILIZATION_DRIVEN") ? 5 : 4, f.engine.systemCount());
-        assertTrue(f.pipeline.coolingSnapshot().isEmpty());
-        assertTrue(f.pipeline.coupledThermalSnapshot().isEmpty());
+        assertTrue(f.composition.coolingSnapshot().isEmpty());
+        assertTrue(f.composition.coupledThermalSnapshot().isEmpty());
         var first = f.step();
         for (int i = 0; i < 2; i++) f.step();
         var latest = f.recorder.history().latest().orElseThrow();
@@ -189,8 +202,8 @@ class SimulationThermalPipelineTest {
         assertEquals(0.0, latest.coupledThermalSnapshot().orElseThrow().energyBalanceResidualJoules(), 0.002);
         f.engine.reset();
         f.recorder.clear();
-        assertTrue(f.pipeline.coolingSnapshot().isEmpty());
-        assertTrue(f.pipeline.coupledThermalSnapshot().isEmpty());
+        assertTrue(f.composition.coolingSnapshot().isEmpty());
+        assertTrue(f.composition.coupledThermalSnapshot().isEmpty());
         assertTrue(f.recorder.history().isEmpty());
         assertEquals(first.operationalSnapshot().roomAirTemperatureCelsius(),
                 f.step().operationalSnapshot().roomAirTemperatureCelsius(), 1e-10);
@@ -206,7 +219,7 @@ class SimulationThermalPipelineTest {
         for (var server : f.datacenter.getServers()) {
             if (server.getStatus() == HardwareStatus.OFFLINE) continue;
             double expected = source.temperatureCelsius(server.getLocation().rackLocation(), f.engine.currentTick());
-            assertEquals(expected, f.temperatures.getThermalState(server.getCode()).getTemperatureCelsius(), 1e-12);
+            assertEquals(expected, f.temperatures().getThermalState(server.getCode()).getTemperatureCelsius(), 1e-12);
         }
         assertTrue(snapshot.operationalSnapshot().roomAirSnapshot().isEmpty());
         assertTrue(Double.isNaN(snapshot.operationalSnapshot().roomAirTemperatureCelsius()));
@@ -223,7 +236,7 @@ class SimulationThermalPipelineTest {
         assertTrue(first.coolingSnapshot().isPresent());
         f.engine.reset();
         f.recorder.clear();
-        assertTrue(f.pipeline.coolingSnapshot().isEmpty());
+        assertTrue(f.composition.coolingSnapshot().isEmpty());
         assertEquals(first.operationalSnapshot().averageOnlineServerTemperatureCelsius(),
                 f.step().operationalSnapshot().averageOnlineServerTemperatureCelsius(), 1e-10);
     }
@@ -270,7 +283,7 @@ class SimulationThermalPipelineTest {
     void rackControlsUseSolverStateAndRecordedThermalMetricsWithoutReintegratingWhilePaused(String destination) throws Exception {
         var f = fixture(definition("UTILIZATION_DRIVEN", true, "RACK", destination));
         var simulation = new SimulationContainer();
-        simulation.setThermalPipeline(f.pipeline);
+        simulation.setComposition(f.composition);
         var controls = rackCoolingControls();
         var panel = new SelectedRackCoolingControls(simulation, controls);
         var state = new UiStateContainer();
@@ -289,7 +302,7 @@ class SimulationThermalPipelineTest {
                 com.cpz.processing.controls.core.input.PointerEvent.Type.MOVE, 1400, 300)));
         assertTrue(overlays.getActiveOverlays().isEmpty());
         var rack = new RackLocation("C01", new RackCode("R01"));
-        var system = f.pipeline.rackCoolingSystem().orElseThrow();
+        var system = f.composition.rackCoolingSystem().orElseThrow();
         String code = system.findUnitForRack(rack).orElseThrow().code();
         panel.update(rack);
         assertTrue(system.isEnabled(code), "programmatic projection must not turn equipment off");
@@ -340,7 +353,7 @@ class SimulationThermalPipelineTest {
         assertTrue(toggle.getTooltip().getText().contains(String.format(Locale.ROOT,
                 "HEAT REMOVAL: %.2f kW", thermal.actualCoolingPowerWatts() / 1000)));
         assertTrue(thermal.equipment().enabled(), "history remains immutable after an operator command");
-        assertEquals(first.facilityEnergySnapshot(), f.pipeline.coupledThermalSnapshot().orElseThrow().facilityEnergySnapshot());
+        assertEquals(first.facilityEnergySnapshot(), f.composition.coupledThermalSnapshot().orElseThrow().facilityEnergySnapshot());
         assertEquals(1, f.recorder.history().size());
         overview.update();
         assertEquals(String.format(Locale.ROOT, "%.1f%%",
@@ -395,13 +408,13 @@ class SimulationThermalPipelineTest {
     void rackControlsSupportLegacyConfigurationWithoutInventingLocalAirTemperature() throws Exception {
         var f = fixture("UTILIZATION_DRIVEN", false, "RACK");
         var simulation = new SimulationContainer();
-        simulation.setThermalPipeline(f.pipeline);
+        simulation.setComposition(f.composition);
         simulation.setOperationalSnapshot(f.step().operationalSnapshot());
         var controls = rackCoolingControls();
         var panel = new SelectedRackCoolingControls(simulation, controls);
         panel.update(new RackLocation("C01", new RackCode("R01")));
         panel.changeState(1);
-        assertTrue(f.pipeline.rackCoolingSystem().isEmpty());
+        assertTrue(f.composition.rackCoolingSystem().isEmpty());
         assertFalse(controls.toggles().get("tglSelectedRackCooling").isVisible());
         assertFalse(controls.toggles().get("tglSelectedRackCooling").getTooltip().isEnabled());
         assertEquals("", controls.toggles().get("tglSelectedRackCooling").getTooltip().getText());
@@ -422,13 +435,13 @@ class SimulationThermalPipelineTest {
         Files.writeString(file, root.toString());
         var f = fixture(new JsonDatacenterConfigLoader().load(file));
         var simulation = new SimulationContainer();
-        simulation.setThermalPipeline(f.pipeline);
+        simulation.setComposition(f.composition);
         var controls = rackCoolingControls();
         var panel = new SelectedRackCoolingControls(simulation, controls);
         var toggle = controls.toggles().get("tglSelectedRackCooling");
         toggle.setChangeListener(panel::changeState);
-        var system = f.pipeline.rackCoolingSystem().orElseThrow();
-        assertSame(system, f.pipeline.rackCoolingSystem().orElseThrow());
+        var system = f.composition.rackCoolingSystem().orElseThrow();
+        assertSame(system, f.composition.rackCoolingSystem().orElseThrow());
         var rack1 = new RackLocation("C01", new RackCode("R01"));
         var rack2 = new RackLocation("C01", new RackCode("R02"));
         var firstCode = system.findUnitForRack(rack1).orElseThrow().code();
@@ -503,13 +516,13 @@ class SimulationThermalPipelineTest {
         controls.setToggles(toggles);
         var simulation = new SimulationContainer();
         simulation.setCoolingSnapshot(room);
-        simulation.setCoolingSystem(f.cooling);
+        simulation.setComposition(f.composition);
         var manager = new com.cpz.sim.datacenter.ui.controls.CoolingToggleManager(null, simulation, controls);
         toggles.values().forEach(toggle -> toggle.setChangeListener(value -> manager.toggleCoolingUnit(toggle, value)));
         manager.initialize();
         int expected = variant.endsWith("_WITH_HVAC") ? 1 : 0;
         assertTrue(toggles.values().stream().allMatch(toggle -> toggle.getState() == expected));
-        assertTrue(f.cooling.currentUnitSnapshots().stream().allMatch(unit -> unit.enabled() == (expected == 1)));
+        assertTrue(f.cooling().currentUnitSnapshots().stream().allMatch(unit -> unit.enabled() == (expected == 1)));
     }
 
     @Test
@@ -526,10 +539,10 @@ class SimulationThermalPipelineTest {
     @Test
     void initialRoomToggleProjectionPreservesMixedStatesAndComputesAnyEnabledMasters() throws Exception {
         var f = fixture("UTILIZATION_DRIVEN", true, "RACK");
-        String enabledCode = f.cooling.configuration().units().stream()
+        String enabledCode = f.cooling().configuration().units().stream()
                 .filter(unit -> unit.type() == com.cpz.sim.datacenter.cooling.CoolingUnitType.SUPPLY)
                 .findFirst().orElseThrow().code();
-        f.cooling.enable(enabledCode);
+        f.cooling().enable(enabledCode);
         var room = f.step().coolingSnapshot().orElseThrow();
         var controls = new UiComponentContainer();
         var toggles = new HashMap<String, Toggle>();
@@ -544,7 +557,7 @@ class SimulationThermalPipelineTest {
         controls.setToggles(toggles);
         var simulation = new SimulationContainer();
         simulation.setCoolingSnapshot(room);
-        simulation.setCoolingSystem(f.cooling);
+        simulation.setComposition(f.composition);
         var manager = new com.cpz.sim.datacenter.ui.controls.CoolingToggleManager(null, simulation, controls);
         toggles.values().forEach(toggle -> toggle.setChangeListener(value -> manager.toggleCoolingUnit(toggle, value)));
         manager.initialize();
@@ -554,6 +567,6 @@ class SimulationThermalPipelineTest {
         }
         assertEquals(1, toggles.get("tglSupply").getState());
         assertEquals(0, toggles.get("tglExhaust").getState());
-        assertEquals(1, f.cooling.currentUnitSnapshots().stream().filter(CoolingUnitSnapshot::enabled).count());
+        assertEquals(1, f.cooling().currentUnitSnapshots().stream().filter(CoolingUnitSnapshot::enabled).count());
     }
 }

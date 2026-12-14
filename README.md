@@ -91,7 +91,7 @@ checkout_pinned() {
   set -e
   checkout_pinned "$sim_build/foundation" cpz-sim-foundation 2057108ba0473c18a215e87de47ded07ae4017ee
   checkout_pinned "$sim_build/runtime" cpz-sim-runtime 4e219e044a05e1e52c25432dbab43a36b9aed6df
-  checkout_pinned "$sim_backend" cpz-sim-datacenter e3c2b17a90b8926d1c169008fb95e39f6b7df0a2
+  checkout_pinned "$sim_backend" cpz-sim-datacenter 1836142c95bb2f3f184884d83693bea51e0e766a
 
   mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/foundation/pom.xml" -DskipTests install
   mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/runtime/pom.xml" -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip=true install
@@ -238,9 +238,9 @@ its curve is omitted. The checked-in datacenter now explicitly enables a 20 MJ/Â
 experimental reference, starting at 24 Â°C with room cooling disabled. Integrated cooling is enabled on `C01-R01`, `C01-R06`, `C03-R04`, `C05-R07` and `C08-R10`. This is
 not calibrated to a real room; see [reference parameters and comparisons](docs/room-air-reference.md).
 
-When configured in utilization/power mode, `SimulationThermalPipeline` installs
-one coupled backend thermal owner and records air, cooling equipment and energy
-ledger together. Temperature-driven telemetry is preserved and is not overwritten
+When configured in utilization/power mode, the backend
+`DatacenterSimulationComposition` installs one coupled thermal owner and records
+air, cooling equipment and energy ledger together. Temperature-driven telemetry is preserved and is not overwritten
 by a subsequent power-based temperature update; coupled air inference for that
 mode is not yet supported. See [simulation integration](docs/simulation-integration.md).
 

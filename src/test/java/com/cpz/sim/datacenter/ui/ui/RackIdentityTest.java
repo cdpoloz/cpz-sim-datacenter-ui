@@ -91,7 +91,7 @@ class RackIdentityTest {
         assertNotEquals(room.getRack(FIRST).currentPowerWatts(), room.getRack(SECOND).currentPowerWatts());
 
         // Integrated rack cooling is installed on C01-R01 only, never on the other R01 racks.
-        var cooling = simulation.thermalPipeline().rackCoolingSystem().orElseThrow();
+        var cooling = simulation.composition().rackCoolingSystem().orElseThrow();
         assertEquals("RACK-COOLING-C01-R01", cooling.findUnitForRack(FIRST).orElseThrow().code());
         assertTrue(cooling.findUnitForRack(SECOND).isEmpty());
         assertTrue(cooling.findUnitForRack(UNIQUE).isEmpty());

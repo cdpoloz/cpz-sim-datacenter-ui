@@ -45,7 +45,7 @@ public final class SelectedRackCoolingControls {
     }
 
     private Optional<RackCoolingSystem> system() {
-        return simulation.thermalPipeline().rackCoolingSystem();
+        return simulation.composition().rackCoolingSystem();
     }
 
     /** Air and actual heat removal describe the last completed tick; status/power are live. */

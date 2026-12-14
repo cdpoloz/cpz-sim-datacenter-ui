@@ -66,8 +66,8 @@ That small backend JSON does not match this UI's fixed 8-column/12-row controls.
 ## Manual desktop verification
 
 The automated tests load and advance all six generated files through the real
-`SimulationThermalPipeline`, check equipment state, facility totals and the energy
-ledger, and project room controls with listeners attached. The rack-control tests
+`DatacenterSimulationComposition`, check equipment state, facility totals and the
+energy ledger, and project room controls with listeners attached. The rack-control tests
 also cover absent units, paused commands, independent units, immutable history
 and reset. Stage 7 rendered the configured controls offscreen with Java2D.
 

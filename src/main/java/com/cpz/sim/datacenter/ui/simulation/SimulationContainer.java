@@ -2,7 +2,7 @@ package com.cpz.sim.datacenter.ui.simulation;
 
 import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.cooling.CoolingConfiguration;
-import com.cpz.sim.datacenter.cooling.CoolingSnapshotCoordinator;
+import com.cpz.sim.datacenter.factory.DatacenterSimulationComposition;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistory;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistoryRecorder;
 import com.cpz.sim.datacenter.input.RackTemperatureInputSource;
@@ -21,7 +21,6 @@ import com.cpz.sim.datacenter.system.CoolingSystem;
 import com.cpz.sim.datacenter.system.EnergyConsumptionSystem;
 import com.cpz.sim.datacenter.system.ServerHealthSystem;
 import com.cpz.sim.datacenter.system.TemperatureSystem;
-import com.cpz.sim.datacenter.temperature.CoolingSnapshotTemperatureReferenceProvider;
 import com.cpz.sim.datacenter.temperature.TemperatureSystemOptions;
 import com.cpz.sim.datacenter.ui.config.HotAisleConfiguration;
 import com.cpz.sim.datacenter.ui.config.HotAisleDefinition;
@@ -52,17 +51,10 @@ public class SimulationContainer {
     private DatacenterDefinition datacenterDefinition;
     private String roomName;
     private Map<String, HotAisleDefinition> hotAisleByColumn;
-    private CoolingConfiguration coolingConfiguration;
     private WorkloadSource workloadSource;
     private SimulationClock clock;
     private SimulationEngine engine;
-    private EnergyConsumptionSystem energySystem;
-    private CoolingSystem coolingSystem;
-    private CoolingSnapshotTemperatureReferenceProvider coolingTemperatureReferenceProvider;
-    private CoolingSnapshotCoordinator coolingSnapshotCoordinator;
-    private TemperatureSystemOptions temperatureOptions;
-    private TemperatureSystem temperatureSystem;
-    private ServerHealthSystem healthSystem;
+    private DatacenterSimulationComposition composition;
     private CoolingSnapshot coolingSnapshot;
     private EnergyConsumptionSnapshotProvider energySnapshotProvider;
     private TemperatureSnapshotProvider temperatureSnapshotProvider;
@@ -79,15 +71,6 @@ public class SimulationContainer {
     private DatacenterSimulationHistoryRecorder simulationHistoryRecorder;
     private ServerPowerInputSource powerInputSource;
     private RackTemperatureInputSource rackTemperatureInputSource;
-    private SimulationThermalPipeline thermalPipeline;
-
-    public SimulationThermalPipeline thermalPipeline() {
-        return thermalPipeline;
-    }
-
-    public void setThermalPipeline(SimulationThermalPipeline thermalPipeline) {
-        this.thermalPipeline = thermalPipeline;
-    }
 
     /** Creates an empty backend container populated by {@link SimulationManager}. */
     public SimulationContainer() {
@@ -157,14 +140,6 @@ public class SimulationContainer {
         this.hotAisleByColumn = hotAisleByColumn;
     }
 
-    public CoolingConfiguration coolingConfiguration() {
-        return coolingConfiguration;
-    }
-
-    public void setCoolingConfiguration(CoolingConfiguration coolingConfiguration) {
-        this.coolingConfiguration = coolingConfiguration;
-    }
-
     public WorkloadSource workloadSource() {
         return workloadSource;
     }
@@ -189,60 +164,43 @@ public class SimulationContainer {
         this.engine = engine;
     }
 
+    /** Returns the backend composition registered on {@link #engine()} for the whole tick. */
+    public DatacenterSimulationComposition composition() {
+        return composition;
+    }
+
+    public void setComposition(DatacenterSimulationComposition composition) {
+        this.composition = composition;
+    }
+
+    /** Returns the energy ledger the composition closes each tick with. */
     public EnergyConsumptionSystem energySystem() {
-        return energySystem;
+        return composition.energySystem();
     }
 
-    public void setEnergySystem(EnergyConsumptionSystem energySystem) {
-        this.energySystem = energySystem;
-    }
-
+    /** Returns the room cooling controls the registered thermal route consumes. */
     public CoolingSystem coolingSystem() {
-        return coolingSystem;
+        return composition.coolingSystem();
     }
 
-    public void setCoolingSystem(CoolingSystem coolingSystem) {
-        this.coolingSystem = coolingSystem;
+    /** Returns the cooling configuration behind those controls. */
+    public CoolingConfiguration coolingConfiguration() {
+        return composition.coolingSystem().configuration();
     }
 
-    public CoolingSnapshotTemperatureReferenceProvider coolingTemperatureReferenceProvider() {
-        return coolingTemperatureReferenceProvider;
-    }
-
-    public void setCoolingTemperatureReferenceProvider(CoolingSnapshotTemperatureReferenceProvider coolingTemperatureReferenceProvider) {
-        this.coolingTemperatureReferenceProvider = coolingTemperatureReferenceProvider;
-    }
-
-    public CoolingSnapshotCoordinator coolingSnapshotCoordinator() {
-        return coolingSnapshotCoordinator;
-    }
-
-    public void setCoolingSnapshotCoordinator(CoolingSnapshotCoordinator coolingSnapshotCoordinator) {
-        this.coolingSnapshotCoordinator = coolingSnapshotCoordinator;
-    }
-
+    /** Returns the thermal options the composition built its systems with. */
     public TemperatureSystemOptions temperatureOptions() {
-        return temperatureOptions;
+        return composition.temperatureSystemOptions();
     }
 
-    public void setTemperatureOptions(TemperatureSystemOptions temperatureOptions) {
-        this.temperatureOptions = temperatureOptions;
-    }
-
+    /** Returns the per-server thermal state store read by snapshots, health and controls. */
     public TemperatureSystem temperatureSystem() {
-        return temperatureSystem;
+        return composition.temperatureSystem();
     }
 
-    public void setTemperatureSystem(TemperatureSystem temperatureSystem) {
-        this.temperatureSystem = temperatureSystem;
-    }
-
+    /** Returns the health system registered in the tick. */
     public ServerHealthSystem healthSystem() {
-        return healthSystem;
-    }
-
-    public void setHealthSystem(ServerHealthSystem healthSystem) {
-        this.healthSystem = healthSystem;
+        return composition.healthSystem();
     }
 
     public CoolingSnapshot coolingSnapshot() {

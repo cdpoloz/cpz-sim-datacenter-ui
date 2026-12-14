@@ -11,16 +11,17 @@ This repository consumes `cpz-sim-foundation`, `cpz-sim-runtime`, and `cpz-sim-d
 `SimulationManager.initialize()` performs these stages in order:
 
 1. Read timer period/speed properties and initialize play/speed controls.
-2. Load the active datacenter JSON and create the backend model and cooling configuration.
+2. Load the active datacenter JSON and create the backend model.
 3. Create deterministic Perlin/fractal-noise workload input (seed `1234L`) and scale it with configured server workload factors.
 4. Create a `SimulationClock` with a one-minute simulation tick and its `SimulationEngine`.
-5. Construct cooling, temperature, health, and energy systems.
-6. Register systems on the engine in the required tick order.
-7. Construct energy, temperature, and health snapshot providers.
-8. Load hot-aisle mapping and build the column lookup.
-9. Create operational snapshot server groups for every mapped aisle.
+5. Register the whole backend tick once with `DatacenterSimulationCompositionFactory`.
+6. Construct energy, temperature, and health snapshot providers from the systems that composition exposes.
+7. Load hot-aisle mapping and build the column lookup.
+8. Create operational snapshot server groups for every mapped aisle.
 
-In legacy utilization mode the order is workload, power consumption, cooling snapshot update, temperature, health, then energy consumption. `SimulationThermalPipeline` selects this route or the coupled route. In temperature-driven mode observed rack/aisle input is followed by cooling diagnostics, health and energy, without a power-based thermal overwrite. Later stages consume state produced earlier in the same simulation tick, so this ordering must not be changed casually.
+`DatacenterSimulationComposition` owns the tick order: thermal protection, authoritative input, zone cooling coordination on the uncoupled route, the matching thermal owner, then health and energy. In legacy utilization mode that reads as workload, power consumption, cooling snapshot update, temperature, health and energy consumption. In temperature-driven mode observed rack/aisle input is followed by cooling diagnostics, health and energy, without a power-based thermal overwrite. Later stages consume state produced earlier in the same simulation tick, so the UI no longer assembles that order itself.
+
+Registration happens once, before the first step, and never advances the clock. The UI keeps the engine, its clock, the timer, the input sources, the health thresholds it reads from `data/config.properties`, and the decision of when to step and capture.
 
 ### Interactive power input by rack
 
@@ -82,7 +83,8 @@ The UI assumes the backend definition, hot-aisle mapping, and control-code layou
 
 With explicit `roomAirTemperature` configuration, utilization/power input is
 followed by exactly one `CoupledRoomTemperatureSystem`, then health and energy.
-The old cooling coordinator and temperature updater are not registered in parallel.
+The zone cooling coordination stage and the temperature updater are not registered
+in parallel.
 The coupled owner reads the same unit controls and exposes a read-only mixed-air
 cooling snapshot, so UI toggles, electrical load and PUE remain available. No
 zone-air thermal tick is run during capture. Inlet/exhaust fields in this route

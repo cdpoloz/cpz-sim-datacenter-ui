@@ -2,10 +2,10 @@ package com.cpz.sim.datacenter.ui.simulation;
 
 import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
-import com.cpz.sim.datacenter.factory.CoolingConfigurationFactory;
 import com.cpz.sim.datacenter.factory.DatacenterFactory;
+import com.cpz.sim.datacenter.factory.DatacenterSimulationComposition;
+import com.cpz.sim.datacenter.factory.DatacenterSimulationCompositionFactory;
 import com.cpz.sim.datacenter.factory.PowerInputSourceFactory;
-import com.cpz.sim.datacenter.factory.TemperatureSystemOptionsFactory;
 import com.cpz.sim.datacenter.factory.WorkloadFactorProviderFactory;
 import com.cpz.sim.datacenter.health.HealthThreshold;
 import com.cpz.sim.datacenter.health.ServerHealthOptions;
@@ -25,11 +25,7 @@ import com.cpz.sim.datacenter.snapshot.EnergyConsumptionSnapshotProvider;
 import com.cpz.sim.datacenter.snapshot.HealthSnapshotProvider;
 import com.cpz.sim.datacenter.snapshot.TemperatureSnapshotProvider;
 import com.cpz.sim.datacenter.system.CoolingSystem;
-import com.cpz.sim.datacenter.system.EnergyConsumptionSystem;
-import com.cpz.sim.datacenter.system.ServerHealthSystem;
 import com.cpz.sim.datacenter.system.TemperatureSystem;
-import com.cpz.sim.datacenter.temperature.CoolingSnapshotTemperatureReferenceProvider;
-import com.cpz.sim.datacenter.temperature.SimpleServerTemperatureModel;
 import com.cpz.sim.datacenter.workload.NoiseWorkloadSource;
 import com.cpz.sim.datacenter.workload.ScaledWorkloadSource;
 import com.cpz.sim.datacenter.workload.WorkloadSource;
@@ -54,8 +50,9 @@ import java.util.Optional;
  * recorded behaviour characterizes the shipped configuration rather than an invented one.</p>
  *
  * <p>{@link #harness(Path)} assembles the same object graph that {@code SimulationManager} builds
- * for CLASSIC and {@code RuntimeSession} builds for RUNTIME: the shared
- * {@link SimulationThermalPipeline} followed by health and energy, then the history recorder.</p>
+ * for CLASSIC and {@code RuntimeSession} builds for RUNTIME: one backend
+ * {@link DatacenterSimulationComposition} registered on the probing engine, then the history
+ * recorder wired to the effective systems it exposes.</p>
  *
  * @author CPZ
  */
@@ -80,14 +77,20 @@ public final class CharacterizationScenario {
             CharacterizationScenario scenario,
             DatacenterDefinition definition,
             Datacenter datacenter,
-            TemperatureSystem temperatures,
-            CoolingSystem cooling,
             TickStageProbe engine,
-            SimulationThermalPipeline pipeline,
-            ServerHealthSystem health,
-            EnergyConsumptionSystem energy,
+            DatacenterSimulationComposition composition,
             DatacenterSimulationHistoryRecorder recorder
     ) {
+
+        /** Returns the effective per-server thermal state store of the registered composition. */
+        public TemperatureSystem temperatures() {
+            return composition.temperatureSystem();
+        }
+
+        /** Returns the effective room cooling controls of the registered composition. */
+        public CoolingSystem cooling() {
+            return composition.coolingSystem();
+        }
 
         /** Advances one tick and captures it, as both interactive modes do. */
         public DatacenterSimulationStepSnapshot step() {
@@ -111,7 +114,7 @@ public final class CharacterizationScenario {
         /** Raises the stored temperature of every server without touching any input stage. */
         public void primeTemperatures(double celsius) {
             datacenter.getServers().forEach(server ->
-                    temperatures.setTemperatureCelsiusAt(server.getLocation(), celsius));
+                    temperatures().setTemperatureCelsiusAt(server.getLocation(), celsius));
         }
     }
 
@@ -295,10 +298,6 @@ public final class CharacterizationScenario {
     /** Assembles the composition under test for an already loaded definition. */
     public Harness harness(DatacenterDefinition definition) {
         Datacenter datacenter = new DatacenterFactory().create(definition);
-        var options = new TemperatureSystemOptionsFactory().create(definition);
-        var cooling = new CoolingSystem(new CoolingConfigurationFactory().create(definition, datacenter).orElseThrow());
-        var reference = new CoolingSnapshotTemperatureReferenceProvider(cooling.configuration());
-        var temperatures = new TemperatureSystem(datacenter, options, new SimpleServerTemperatureModel(), reference);
         var noise = new FractalNoise(new PerlinNoise(NOISE_SEED), 5, 1.0f, 2.0f, 0.5f);
         WorkloadSource workload = null;
         ServerPowerInputSource power = null;
@@ -310,24 +309,21 @@ public final class CharacterizationScenario {
                     .create(definition, datacenter, noise, 0.001, 0.20, 0.85);
             case TEMPERATURE_DRIVEN -> { }
         }
-        var engine = new TickStageProbe(new com.cpz.sim.foundation.time.SimulationClock(tickDuration()), datacenter, temperatures);
-        var pipeline = new SimulationThermalPipeline(engine, definition, datacenter, temperatures, options,
-                cooling, reference, workload, power);
-        var health = new ServerHealthSystem(datacenter, temperatures, SILENT_HEALTH);
-        var energy = new EnergyConsumptionSystem(datacenter);
-        engine.register(health);
-        engine.register(energy);
-        engine.observeCoolingCapture(pipeline::coolingSnapshot);
-        engine.observeAccumulatedEnergy(energy::getConsumedEnergyWh);
+        var engine = new TickStageProbe(new com.cpz.sim.foundation.time.SimulationClock(tickDuration()), datacenter);
+        var composition = new DatacenterSimulationCompositionFactory()
+                .register(engine, definition, datacenter, workload, power, SILENT_HEALTH);
+        engine.observeTemperatures(composition.temperatureSystem());
+        engine.observeCoolingCapture(composition::coolingSnapshot);
+        engine.observeAccumulatedEnergy(composition.energySystem()::getConsumedEnergyWh);
         var recorder = new DatacenterSimulationHistoryRecorder(
-                new EnergyConsumptionSnapshotProvider(datacenter, energy),
-                new TemperatureSnapshotProvider(datacenter, temperatures, options),
-                new HealthSnapshotProvider(datacenter, health, temperatures),
+                new EnergyConsumptionSnapshotProvider(datacenter, composition.energySystem()),
+                new TemperatureSnapshotProvider(datacenter, composition.temperatureSystem(),
+                        composition.temperatureSystemOptions()),
+                new HealthSnapshotProvider(datacenter, composition.healthSystem(), composition.temperatureSystem()),
                 new DatacenterOperationalSnapshotProvider(datacenter, serverGroups(definition, datacenter)),
-                pipeline::coolingSnapshot, new DatacenterSimulationHistory(), Optional.empty(),
-                pipeline::coupledThermalSnapshot);
-        return new Harness(this, definition, datacenter, temperatures, cooling, engine, pipeline,
-                health, energy, recorder);
+                composition::coolingSnapshot, new DatacenterSimulationHistory(), Optional.empty(),
+                composition::coupledThermalSnapshot);
+        return new Harness(this, definition, datacenter, engine, composition, recorder);
     }
 
     private static List<com.cpz.sim.datacenter.snapshot.ServerGroupDefinition> serverGroups(

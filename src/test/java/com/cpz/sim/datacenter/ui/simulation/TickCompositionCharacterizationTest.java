@@ -5,7 +5,9 @@ import com.cpz.sim.datacenter.factory.CoolingConfigurationFactory;
 import com.cpz.sim.datacenter.factory.CoupledRoomTemperatureSystemFactory;
 import com.cpz.sim.datacenter.factory.DatacenterFactory;
 import com.cpz.sim.datacenter.factory.DatacenterInputPipelineFactory;
+import com.cpz.sim.datacenter.factory.DatacenterSimulationCompositionFactory;
 import com.cpz.sim.datacenter.factory.TemperatureSystemOptionsFactory;
+import com.cpz.sim.datacenter.health.ServerHealthOptions;
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
 import com.cpz.sim.datacenter.input.DatacenterDataInputMode;
 import com.cpz.sim.datacenter.input.PowerInputGranularity;
@@ -17,6 +19,7 @@ import com.cpz.sim.datacenter.temperature.CoolingSnapshotTemperatureReferencePro
 import com.cpz.sim.datacenter.temperature.SimpleServerTemperatureModel;
 import com.cpz.sim.datacenter.ui.simulation.TickStageProbe.StageEffects;
 import com.cpz.sim.datacenter.workload.ConstantWorkloadSource;
+import com.cpz.sim.foundation.engine.SimulationEngine;
 import com.cpz.sim.foundation.time.SimulationClock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -71,8 +74,8 @@ class TickCompositionCharacterizationTest {
         var harness = scenario.harness(directory);
         var probe = harness.engine();
         assertEquals(scenario.expectedSystemCount(), probe.systemCount(), scenario.id());
-        assertTrue(harness.pipeline().coolingSnapshot().isEmpty(), "no cooling capture exists before the first tick");
-        assertTrue(harness.pipeline().coupledThermalSnapshot().isEmpty(), "no thermal capture exists before the first tick");
+        assertTrue(harness.composition().coolingSnapshot().isEmpty(), "no cooling capture exists before the first tick");
+        assertTrue(harness.composition().coupledThermalSnapshot().isEmpty(), "no thermal capture exists before the first tick");
 
         if (scenario.thermalProtection()) harness.primeTemperatures(THROTTLING_CELSIUS);
         harness.primeHealthStage();
@@ -135,8 +138,8 @@ class TickCompositionCharacterizationTest {
         assertEquals(java.util.stream.IntStream.range(0, scenario.expectedSystemCount()).boxed().toList(),
                 harness.engine().lastResetOrder(), scenario.id() + ": reset follows the registration order");
         harness.recorder().clear();
-        assertTrue(harness.pipeline().coolingSnapshot().isEmpty(), scenario.id() + ": reset clears the cooling capture");
-        assertTrue(harness.pipeline().coupledThermalSnapshot().isEmpty(), scenario.id() + ": reset clears the thermal capture");
+        assertTrue(harness.composition().coolingSnapshot().isEmpty(), scenario.id() + ": reset clears the cooling capture");
+        assertTrue(harness.composition().coupledThermalSnapshot().isEmpty(), scenario.id() + ": reset clears the thermal capture");
 
         if (scenario.thermalProtection()) harness.primeTemperatures(THROTTLING_CELSIUS);
         harness.primeHealthStage();
@@ -203,6 +206,38 @@ class TickCompositionCharacterizationTest {
     }
 
     @Test
+    void registeringTheCompositionNeitherAdvancesTheClockNorInventsACapture() throws IOException {
+        var scenario = CharacterizationScenario.named("UTILIZATION-coupled-SERVER-unprotected");
+        var harness = scenario.harness(directory);
+        assertEquals(0, harness.engine().currentTick().index(), "registration never advances the clock");
+        assertEquals(0.0, harness.engine().currentTick().elapsedSeconds(), 0.0);
+        assertEquals(scenario.expectedSystemCount(), harness.engine().systemCount(), "registered once, in tick order");
+        assertTrue(harness.composition().coolingSnapshot().isEmpty());
+        assertTrue(harness.composition().coupledThermalSnapshot().isEmpty());
+        assertTrue(harness.recorder().history().isEmpty(), "capturing history stays the consumer's decision");
+
+        harness.primeHealthStage();
+        assertEquals(1, harness.step().tickIndex(), "the first step is the consumer's");
+    }
+
+    @Test
+    void aDefinitionWithoutCoolingIsRejectedWhenTheCompositionIsRegistered() throws IOException {
+        var definition = CharacterizationScenario.load(directory, "without-cooling", root -> {
+            // Dedicated rack cooling and the room-air model both depend on the room cooling block.
+            root.remove("rackCooling");
+            root.remove("roomAirTemperature");
+            root.remove("cooling");
+        });
+        var datacenter = new DatacenterFactory().create(definition);
+        var engine = new SimulationEngine(new SimulationClock(CharacterizationScenario.tickDuration()));
+        var rejected = assertThrows(IllegalArgumentException.class,
+                () -> new DatacenterSimulationCompositionFactory().register(engine, definition, datacenter,
+                        new ConstantWorkloadSource(0.5), null, ServerHealthOptions.defaults()));
+        assertTrue(rejected.getMessage().contains("cooling configuration"), rejected.getMessage());
+        assertEquals(0, engine.systemCount(), "a rejected configuration leaves the engine untouched");
+    }
+
+    @Test
     void temperatureDrivenRejectsTheCoupledRoomOnItsOwnRoute() throws IOException {
         var definition = CharacterizationScenario.load(directory, "temperature-driven-coupled", root -> {
             root.put("dataInputMode", "TEMPERATURE_DRIVEN");
@@ -237,7 +272,7 @@ class TickCompositionCharacterizationTest {
     }
 
     @Test
-    void theBackendInputFactoryOmitsTheCoolingStageTheUncoupledUiRouteInterleaves() throws IOException {
+    void theInputFactoryAloneStillLacksTheCoolingCaptureTheCompositionInterleaves() throws IOException {
         var scenario = CharacterizationScenario.named("UTILIZATION-legacy-SERVER-unprotected");
         var definition = scenario.definition(directory);
         var datacenter = new DatacenterFactory().create(definition);
@@ -245,21 +280,23 @@ class TickCompositionCharacterizationTest {
         var cooling = new CoolingSystem(new CoolingConfigurationFactory().create(definition, datacenter).orElseThrow());
         var reference = new CoolingSnapshotTemperatureReferenceProvider(cooling.configuration());
         var temperatures = new TemperatureSystem(datacenter, options, new SimpleServerTemperatureModel(), reference);
-        var backendOnly = new TickStageProbe(new SimulationClock(CharacterizationScenario.tickDuration()),
-                datacenter, temperatures);
-        new DatacenterInputPipelineFactory().registerInputSystems(backendOnly, definition, datacenter, temperatures,
+        var inputOnly = new TickStageProbe(new SimulationClock(CharacterizationScenario.tickDuration()), datacenter);
+        inputOnly.observeTemperatures(temperatures);
+        new DatacenterInputPipelineFactory().registerInputSystems(inputOnly, definition, datacenter, temperatures,
                 options, new ConstantWorkloadSource(0.5), null);
 
-        assertEquals(3, backendOnly.systemCount(), "the factory registers input and the thermal update only");
-        var failure = assertThrows(IllegalStateException.class, backendOnly::step,
+        assertEquals(3, inputOnly.systemCount(), "the input factory alone registers input and the thermal update only");
+        var failure = assertThrows(IllegalStateException.class, inputOnly::step,
                 "the thermal update has no cooling capture to read its reference temperature from");
         assertTrue(failure.getMessage().contains("cooling snapshot"), failure.getMessage());
 
-        var uiRoute = scenario.harness(definition);
-        uiRoute.primeHealthStage();
-        assertDoesNotThrow(uiRoute::step, "the UI route supplies the capture before the thermal update");
+        var composed = scenario.harness(definition);
+        composed.primeHealthStage();
+        assertDoesNotThrow(composed::step, "the composition interleaves the cooling stage before the thermal update");
         assertEquals(List.of("utilization", "power", "cooling", "temperature", "status", "energy"),
-                uiRoute.engine().lastTickStages());
+                composed.engine().lastTickStages());
+        assertTrue(composed.composition().coolingSnapshot().isPresent(),
+                "the interleaved stage publishes the capture the thermal update consumed");
     }
 
     @ParameterizedTest(name = "granularity {0}")

@@ -38,7 +38,7 @@ removing only `roomAirTemperature` while retaining rack cooling is invalid.
 ## Selected rack tooltip and fan
 
 `SelectedRackCoolingControls` resolves the selected `RackLocation` against
-`SimulationThermalPipeline.rackCoolingSystem()`. That accessor returns the same
+`DatacenterSimulationComposition.rackCoolingSystem()`. That accessor returns the same
 control object owned by `CoupledRoomTemperatureSystem`; there is no second unit
 registry or UI thermal calculation. Any configured rack unit can use this panel,
 without a new fixed toggle for every rack or a naming convention for its code.

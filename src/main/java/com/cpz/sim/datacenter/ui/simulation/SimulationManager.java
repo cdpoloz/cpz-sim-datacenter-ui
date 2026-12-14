@@ -4,12 +4,9 @@ import com.cpz.processing.controls.controls.button.Button;
 import com.cpz.processing.controls.controls.toggle.Toggle;
 import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
-import com.cpz.sim.datacenter.cooling.CoolingSnapshotCoordinator;
-import com.cpz.sim.datacenter.cooling.DatacenterCoolingTickInputProvider;
-import com.cpz.sim.datacenter.factory.CoolingConfigurationFactory;
 import com.cpz.sim.datacenter.factory.DatacenterFactory;
+import com.cpz.sim.datacenter.factory.DatacenterSimulationCompositionFactory;
 import com.cpz.sim.datacenter.factory.PowerInputSourceFactory;
-import com.cpz.sim.datacenter.factory.TemperatureSystemOptionsFactory;
 import com.cpz.sim.datacenter.factory.WorkloadFactorProviderFactory;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistory;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistoryRecorder;
@@ -20,9 +17,6 @@ import com.cpz.sim.datacenter.model.Server;
 import com.cpz.sim.datacenter.model.ServerLocation;
 import com.cpz.sim.datacenter.snapshot.*;
 import com.cpz.sim.datacenter.system.*;
-import com.cpz.sim.datacenter.temperature.CoolingSnapshotTemperatureReferenceProvider;
-import com.cpz.sim.datacenter.temperature.SimpleServerTemperatureModel;
-import com.cpz.sim.datacenter.temperature.TemperatureSystemOptions;
 import com.cpz.sim.datacenter.ui.app.ApplicationComponent;
 import com.cpz.sim.datacenter.ui.app.ApplicationContext;
 import com.cpz.sim.datacenter.ui.app.Initializable;
@@ -53,9 +47,11 @@ import static com.cpz.sim.datacenter.ui.main.Launcher.PROPS;
 /**
  * Builds and drives the backend simulation used by the UI.
  *
- * <p>The manager loads the backend definition, creates systems in dependency order, registers
- * their tick sequence, advances the engine from a UI timer, and captures immutable snapshots for
- * panel updaters. It also owns play/pause and speed-control synchronization.</p>
+ * <p>The manager loads the backend definition, selects and configures the authoritative input,
+ * registers the backend tick composition once on its engine, advances that engine from a UI timer,
+ * and captures immutable snapshots for panel updaters. The tick order itself belongs to
+ * {@link com.cpz.sim.datacenter.factory.DatacenterSimulationComposition}. The manager also owns
+ * play/pause and speed-control synchronization.</p>
  *
  * @author CPZ
  */
@@ -138,13 +134,6 @@ public class SimulationManager extends ApplicationComponent implements Initializ
         simulationContainer.setDatacenter(new DatacenterFactory().create(definition));
         simulationContainer.setRoomName(definition.layout().room().name());
         simulationContainer.setHotAisleByColumn(new HashMap<>());
-        simulationContainer.setCoolingConfiguration(
-                new CoolingConfigurationFactory()
-                        .create(definition, simulationContainer.datacenter())
-                        .orElseThrow(() -> new IllegalStateException(
-                                "The datacenter configuration does not contain a cooling block."
-                        ))
-        );
         simulationContainer.setDatacenterDefinition(definition);
     }
 
@@ -185,34 +174,23 @@ public class SimulationManager extends ApplicationComponent implements Initializ
         simulationContainer.setEngine(new SimulationEngine(simulationContainer.clock()));
     }
 
+    /**
+     * Registers the whole backend tick once, before the first step.
+     *
+     * <p>The backend composition selects thermal protection and authoritative input, interleaves
+     * zone cooling coordination where the uncoupled route needs it, installs the matching thermal
+     * owner and closes the tick with health and energy. Health thresholds stay UI-resolved, so the
+     * explicit overload is required: the shorter one would read them from the datacenter
+     * definition and lose the values configured in {@code data/config.properties}.</p>
+     */
     private void initializeSystems() {
-        simulationContainer.setEnergySystem(new EnergyConsumptionSystem(simulationContainer.datacenter()));
-        simulationContainer.setCoolingSystem(new CoolingSystem(simulationContainer.coolingConfiguration()));
-        simulationContainer.setCoolingTemperatureReferenceProvider(new CoolingSnapshotTemperatureReferenceProvider(simulationContainer.coolingConfiguration()));
-        TemperatureSystemOptions temperatureOptions = new TemperatureSystemOptionsFactory().create(simulationContainer.datacenterDefinition());
-        simulationContainer.setTemperatureOptions(temperatureOptions);
-        simulationContainer.setTemperatureSystem(
-                new TemperatureSystem(
-                        simulationContainer.datacenter(),
-                        simulationContainer.temperatureOptions(),
-                        new SimpleServerTemperatureModel(),
-                        simulationContainer.coolingTemperatureReferenceProvider()
-                )
-        );
-        simulationContainer.setHealthSystem(
-                new ServerHealthSystem(
-                        simulationContainer.datacenter(),
-                        simulationContainer.temperatureSystem(),
-                        ServerHealthOptionsLoader.load(PROPS)
-                )
-        );
-        simulationContainer.setThermalPipeline(new SimulationThermalPipeline(
-                simulationContainer.engine(), simulationContainer.datacenterDefinition(), simulationContainer.datacenter(),
-                simulationContainer.temperatureSystem(), temperatureOptions, simulationContainer.coolingSystem(),
-                simulationContainer.coolingTemperatureReferenceProvider(), simulationContainer.workloadSource(),
-                simulationContainer.powerInputSource()));
-        simulationContainer.engine().register(simulationContainer.healthSystem());
-        simulationContainer.engine().register(simulationContainer.energySystem());
+        simulationContainer.setComposition(new DatacenterSimulationCompositionFactory().register(
+                simulationContainer.engine(),
+                simulationContainer.datacenterDefinition(),
+                simulationContainer.datacenter(),
+                simulationContainer.workloadSource(),
+                simulationContainer.powerInputSource(),
+                ServerHealthOptionsLoader.load(PROPS)));
     }
 
     private void initializeSnapshots() {
@@ -301,10 +279,10 @@ public class SimulationManager extends ApplicationComponent implements Initializ
                         simulationContainer.temperatureSnapshotProvider(),
                         simulationContainer.healthSnapshotProvider(),
                         simulationContainer.operationalSnapshotProvider(),
-                        simulationContainer.thermalPipeline()::coolingSnapshot,
+                        simulationContainer.composition()::coolingSnapshot,
                         simulationContainer.simulationHistory(),
                         Optional.of(hotAisleTemperatureHistoryRecorder),
-                        simulationContainer.thermalPipeline()::coupledThermalSnapshot
+                        simulationContainer.composition()::coupledThermalSnapshot
                 )
         );
     }
@@ -314,7 +292,7 @@ public class SimulationManager extends ApplicationComponent implements Initializ
      */
     public void initializeInitialSimulationState() {
         simulationContainer.engine().step();
-        simulationContainer.setCoolingSnapshot(simulationContainer.thermalPipeline().coolingSnapshot().orElse(null));
+        simulationContainer.setCoolingSnapshot(simulationContainer.composition().coolingSnapshot().orElse(null));
     }
 
     /**

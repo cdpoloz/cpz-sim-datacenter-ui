@@ -4,18 +4,14 @@ import com.cpz.sim.datacenter.config.definition.DatacenterDefinition;
 import com.cpz.sim.datacenter.config.definition.RoomAirTemperatureOptionsDefinition;
 import com.cpz.sim.datacenter.config.json.JsonDatacenterConfigLoader;
 import com.cpz.sim.datacenter.cooling.CoolingUnitType;
-import com.cpz.sim.datacenter.factory.CoolingConfigurationFactory;
 import com.cpz.sim.datacenter.factory.DatacenterFactory;
-import com.cpz.sim.datacenter.factory.TemperatureSystemOptionsFactory;
+import com.cpz.sim.datacenter.factory.DatacenterSimulationCompositionFactory;
 import com.cpz.sim.datacenter.health.ServerHealthOptions;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistory;
 import com.cpz.sim.datacenter.history.DatacenterSimulationHistoryRecorder;
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
 import com.cpz.sim.datacenter.snapshot.*;
 import com.cpz.sim.datacenter.system.*;
-import com.cpz.sim.datacenter.temperature.CoolingSnapshotTemperatureReferenceProvider;
-import com.cpz.sim.datacenter.temperature.SimpleServerTemperatureModel;
-import com.cpz.sim.datacenter.ui.simulation.SimulationThermalPipeline;
 import com.cpz.sim.datacenter.workload.ConstantWorkloadSource;
 import com.cpz.sim.foundation.engine.SimulationEngine;
 import com.cpz.sim.foundation.time.SimulationClock;
@@ -51,29 +47,28 @@ public final class RoomAirReferenceScenarios {
         // Preserve the room-only benchmark even when the interactive dataset includes a local rack node.
         definition = withoutRackCooling(definition);
         var dc = new DatacenterFactory().create(definition);
-        var options = new TemperatureSystemOptionsFactory().create(definition);
-        var cooling = new CoolingSystem(new CoolingConfigurationFactory().create(definition, dc).orElseThrow());
+        var engine = new SimulationEngine(new SimulationClock(Duration.ofMinutes(1)));
+        var composition = new DatacenterSimulationCompositionFactory().register(engine, definition, dc,
+                new ConstantWorkloadSource(0.67),
+                (server, tick) -> server.getConfig().idlePowerWatts()
+                        + 0.67 * (server.getConfig().maxPowerWatts() - server.getConfig().idlePowerWatts()),
+                ServerHealthOptions.defaults());
+        // Registration never advances the clock, so the scenario still selects equipment before tick 1.
+        var cooling = composition.coolingSystem();
         for (var unit : cooling.configuration().units()) {
             boolean enabled = scenario == Scenario.ALL
                     || scenario == Scenario.SUPPLY_ONLY && unit.type() == CoolingUnitType.SUPPLY
                     || scenario == Scenario.EXHAUST_ONLY && unit.type() == CoolingUnitType.EXHAUST;
             cooling.setEnabled(unit.code(), enabled);
         }
-        var reference = new CoolingSnapshotTemperatureReferenceProvider(cooling.configuration());
-        var temperatures = new TemperatureSystem(dc, options, new SimpleServerTemperatureModel(), reference);
-        var engine = new SimulationEngine(new SimulationClock(Duration.ofMinutes(1)));
-        var pipeline = new SimulationThermalPipeline(engine, definition, dc, temperatures, options, cooling,
-                reference, new ConstantWorkloadSource(0.67),
-                (server, tick) -> server.getConfig().idlePowerWatts()
-                        + 0.67 * (server.getConfig().maxPowerWatts() - server.getConfig().idlePowerWatts()));
-        var health = new ServerHealthSystem(dc, temperatures, ServerHealthOptions.defaults());
-        var energy = new EnergyConsumptionSystem(dc);
-        engine.register(health);
-        engine.register(energy);
-        var recorder = new DatacenterSimulationHistoryRecorder(new EnergyConsumptionSnapshotProvider(dc, energy),
-                new TemperatureSnapshotProvider(dc, temperatures, options), new HealthSnapshotProvider(dc, health, temperatures),
-                new DatacenterOperationalSnapshotProvider(dc), pipeline::coolingSnapshot,
-                new DatacenterSimulationHistory(), Optional.empty(), pipeline::coupledThermalSnapshot);
+        var temperatures = composition.temperatureSystem();
+        var options = composition.temperatureSystemOptions();
+        var recorder = new DatacenterSimulationHistoryRecorder(
+                new EnergyConsumptionSnapshotProvider(dc, composition.energySystem()),
+                new TemperatureSnapshotProvider(dc, temperatures, options),
+                new HealthSnapshotProvider(dc, composition.healthSystem(), temperatures),
+                new DatacenterOperationalSnapshotProvider(dc), composition::coolingSnapshot,
+                new DatacenterSimulationHistory(), Optional.empty(), composition::coupledThermalSnapshot);
         DatacenterSimulationStepSnapshot last = null;
         double maximumResidual = 0.0;
         for (int i = 0; i < minutes; i++) {

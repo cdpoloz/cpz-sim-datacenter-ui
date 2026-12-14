@@ -33,6 +33,12 @@ import java.util.function.Supplier;
  * today keeps its meaning after the composition is extracted, renamed, merged or moved to the
  * backend. The simple type names are retained only for diagnostic output and are never asserted.</p>
  *
+ * <p>The backend composition owns the per-server thermal state store and creates it while
+ * registering on this engine, so the store is bound afterwards through
+ * {@link #observeTemperatures(TemperatureSystem)}, before the first step and before any system has
+ * run. This mirrors {@code CompositionStageProbe} of the backend, which keeps both traces directly
+ * comparable.</p>
+ *
  * @author CPZ
  */
 public final class TickStageProbe extends SimulationEngine {
@@ -78,7 +84,7 @@ public final class TickStageProbe extends SimulationEngine {
     }
 
     private final Datacenter datacenter;
-    private final TemperatureSystem temperatures;
+    private TemperatureSystem temperatures;
     private final List<String> registeredTypeNames = new ArrayList<>();
     private final List<StageEffects> effects = new ArrayList<>();
     private final List<Integer> resetOrder = new ArrayList<>();
@@ -90,12 +96,22 @@ public final class TickStageProbe extends SimulationEngine {
      *
      * @param clock logical clock, configured exactly as the interactive compositions configure it
      * @param datacenter runtime model read for utilization, power, status and protection
-     * @param temperatures per-server thermal state store read for temperature
      */
-    public TickStageProbe(SimulationClock clock, Datacenter datacenter, TemperatureSystem temperatures) {
+    public TickStageProbe(SimulationClock clock, Datacenter datacenter) {
         super(clock);
         this.datacenter = Objects.requireNonNull(datacenter, "datacenter must not be null");
-        this.temperatures = Objects.requireNonNull(temperatures, "temperatures must not be null");
+    }
+
+    /**
+     * Observes the per-server thermal state store the composition under test created.
+     *
+     * <p>Bound after construction because the composition owns that store and is itself built while
+     * registering on this engine. No system has run at that point.</p>
+     *
+     * @param store effective thermal state store of the registered composition
+     */
+    public void observeTemperatures(TemperatureSystem store) {
+        temperatures = Objects.requireNonNull(store, "store must not be null");
     }
 
     /**
@@ -155,6 +171,7 @@ public final class TickStageProbe extends SimulationEngine {
 
     @Override
     public SimulationTick step() {
+        if (temperatures == null) throw new IllegalStateException("observeTemperatures must be bound before stepping");
         effects.clear();
         return super.step();
     }
