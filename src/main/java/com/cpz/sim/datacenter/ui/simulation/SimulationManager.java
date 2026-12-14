@@ -16,7 +16,6 @@ import com.cpz.sim.datacenter.history.DatacenterSimulationHistoryRecorder;
 import com.cpz.sim.datacenter.history.DatacenterSimulationStepSnapshot;
 import com.cpz.sim.datacenter.history.HotAisleTemperatureHistoryRecorder;
 import com.cpz.sim.datacenter.input.*;
-import com.cpz.sim.datacenter.model.Rack;
 import com.cpz.sim.datacenter.model.Server;
 import com.cpz.sim.datacenter.model.ServerLocation;
 import com.cpz.sim.datacenter.snapshot.*;
@@ -146,10 +145,6 @@ public class SimulationManager extends ApplicationComponent implements Initializ
                                 "The datacenter configuration does not contain a cooling block."
                         ))
         );
-        Map<String, Rack> racks = new HashMap<>();
-        for (Rack rack : simulationContainer.datacenter().getRacks())
-            racks.put(rack.getCode().value(), rack);
-        simulationContainer.setRacks(racks);
         simulationContainer.setDatacenterDefinition(definition);
     }
 

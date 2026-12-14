@@ -8,7 +8,6 @@ import com.cpz.sim.datacenter.history.DatacenterSimulationHistoryRecorder;
 import com.cpz.sim.datacenter.input.RackTemperatureInputSource;
 import com.cpz.sim.datacenter.input.ServerPowerInputSource;
 import com.cpz.sim.datacenter.model.Datacenter;
-import com.cpz.sim.datacenter.model.Rack;
 import com.cpz.sim.datacenter.snapshot.CoolingSnapshot;
 import com.cpz.sim.datacenter.snapshot.EnergyConsumptionSnapshot;
 import com.cpz.sim.datacenter.snapshot.EnergyConsumptionSnapshotProvider;
@@ -54,7 +53,6 @@ public class SimulationContainer {
     private String roomName;
     private Map<String, HotAisleDefinition> hotAisleByColumn;
     private CoolingConfiguration coolingConfiguration;
-    private Map<String, Rack> racks;
     private WorkloadSource workloadSource;
     private SimulationClock clock;
     private SimulationEngine engine;
@@ -165,14 +163,6 @@ public class SimulationContainer {
 
     public void setCoolingConfiguration(CoolingConfiguration coolingConfiguration) {
         this.coolingConfiguration = coolingConfiguration;
-    }
-
-    public Map<String, Rack> racks() {
-        return racks;
-    }
-
-    public void setRacks(Map<String, Rack> racks) {
-        this.racks = racks;
     }
 
     public WorkloadSource workloadSource() {
