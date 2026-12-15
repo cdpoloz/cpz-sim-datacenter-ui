@@ -91,7 +91,7 @@ checkout_pinned() {
   set -e
   checkout_pinned "$sim_build/foundation" cpz-sim-foundation 2057108ba0473c18a215e87de47ded07ae4017ee
   checkout_pinned "$sim_build/runtime" cpz-sim-runtime 4e219e044a05e1e52c25432dbab43a36b9aed6df
-  checkout_pinned "$sim_backend" cpz-sim-datacenter 1836142c95bb2f3f184884d83693bea51e0e766a
+  checkout_pinned "$sim_backend" cpz-sim-datacenter 4d364ad19a65ba4533bd4d032d6da9cea6c9556d
 
   mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/foundation/pom.xml" -DskipTests install
   mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/runtime/pom.xml" -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip=true install
