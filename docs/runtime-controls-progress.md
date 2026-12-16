@@ -6,7 +6,7 @@
 4. **Selected aisle:** implemented and visually accepted by Carlos.
 5. **Selected rack:** implemented and visually accepted by Carlos, with minor visual follow-ups.
 6. **Cooling and functional equivalence**, including summary, trends and alerts: in progress (6a accepted; 6b visually checked; 6c trends visually approved).
-7. **Adaptation to other layouts:** pending.
+7. **Adaptation to other layouts:** closed for the three reference configurations.
 
 ## Hito 1
 
@@ -309,6 +309,37 @@ shows `--` and the curve has a gap. A present zero is shown as `0%`.
 The selected rack's hottest individual server remains a separate display
 metric. The shared fixed-size window decision remains in force.
 Alerts and the ΔT interpretation review remain open. No new assets were added.
+
+## Hito 7 — Adaptation to other layouts
+
+RUNTIME is documented for the three reference configurations checked in under
+`data/config`: the small room, the default room and the 15-slot large variant.
+[Runtime room configurations](../README.md#runtime-room-configurations) in the
+README holds their columns, rows, racks, slots per rack and slot capacity, the
+default input, the JVM option for each variant and the IntelliJ run settings;
+that table is not repeated here. Capacity there counts declared slots, not
+installed servers.
+
+The generated controls keep the fixed-size window decision already recorded for
+hito 6. Map cells divide the room area by the declared column and row counts,
+and the selected-rack table spreads its fixed vertical band across the declared
+slots, scaling the row text with it, so added density is absorbed by shrinking.
+
+Carlos manually tried local rack variants of 20, 25, 30, 35 and 42 slots. They
+loaded and ran, but even 20 was not legible enough in the window he tested, so
+15 was kept as the practical readability reference for SELECTED RACK. The
+discarded variants were not retained as distributed files. That figure is a
+layout judgement for the tested window, not a limit of the backend, the JSON
+format or the configuration loader, and not a guarantee at other resolutions.
+An installation that needs greater density can adapt the layout in its own UI.
+
+The milestone is closed by documentation only: no code, JSON, properties,
+dependency, version or CI change, and no load restriction was added. The counts
+published in the README were checked statically against the three local JSON
+files; the readability outcomes above come from Carlos's earlier manual runs,
+not from a run in this session. Redesign, pagination, scrolling and universal
+graphical configuration remain out of scope, and T01 is not resolved by this
+closure.
 
 ## Pending visual and technical items
 

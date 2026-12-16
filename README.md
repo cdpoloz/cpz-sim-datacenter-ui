@@ -208,10 +208,54 @@ override the file mode; `DATASET` retains its replay properties. Values are case
 The headless verification in [Install the CI revisions](#install-the-ci-revisions)
 covers thermal-pipeline integration, cooling-control projections, graph ranges and replay.
 
+### Runtime room configurations
+
+RUNTIME builds the room map, aisle selector and rack detail from the backend
+definition resolved by `simulation.datacenter.config`, which is read once during
+setup, so another JSON produces another room without code changes. Three
+reference rooms are checked in under `data/config`:
+
+| File | Columns | Rows | Racks | Slots per rack | Slot capacity |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `datacenter-small.json` | 4 | 6 | 24 | 8 | 192 |
+| `datacenter.json` | 8 | 12 | 96 | 12 | 1152 |
+| `datacenter-large-15_slots.json` | 12 | 20 | 240 | 15 | 3600 |
+
+Capacity counts the slots declared by the layout, not the installed servers.
+`datacenter.json` places 843 servers in its 1152 slots, so its map and rack
+detail include empty slots; the small and large rooms declare one server per
+slot. The three rooms declare 3, 5 and 7 hot aisles respectively, which the
+aisle selector follows.
+
+`datacenter.json` is the default input and requires no JVM option. Select either
+variant with one JVM option per run, with the working directory set to the
+repository root so the relative path resolves:
+
+```text
+-Dsimulation.datacenter.config=data/config/datacenter-small.json
+-Dsimulation.datacenter.config=data/config/datacenter-large-15_slots.json
+```
+
+In IntelliJ, add one of those lines to **VM options** of the `Launcher` run
+configuration and leave **Working directory** at the repository root. Keep
+`ui.mode=RUNTIME` in `data/config.properties`, or add
+`-Dsimulation.source=RUNTIME`, which overrides the file mode. Restart to change
+room.
+
+The generated controls share a window of fixed size, so a larger room is
+absorbed by shrinking rather than by paging: map cells divide the room area by
+the declared column and row counts, and the selected-rack table spreads its
+fixed vertical band across the declared slots, scaling the row text with it.
+For SELECTED RACK, 15 slots per rack is the practical readability reference
+Carlos adopted in the window he tested. It is a layout judgement for that
+window, not a maximum imposed by the backend, the JSON format or the
+configuration loader, and not a guarantee at other resolutions. An installation
+that needs greater density can adapt the layout in its own UI.
+
 ## Configuration
 
 `data/config.properties` selects the startup UI with `ui.mode=CLASSIC` or
-`ui.mode=RUNTIME` and controls the window, frame rate, number formats, boundary columns, health thresholds, simulation speed factors, and selected-aisle gradient geometry. JSON files under `data/config` define the control layout and backend datacenter model. The default backend input is `data/config/datacenter.json`; JVM property `-Dsimulation.datacenter.config=/path/to/datacenter.json` selects another file.
+`ui.mode=RUNTIME` and controls the window, frame rate, number formats, boundary columns, health thresholds, simulation speed factors, and selected-aisle gradient geometry. JSON files under `data/config` define the control layout and backend datacenter model. The default backend input is `data/config/datacenter.json`; JVM property `-Dsimulation.datacenter.config=/path/to/datacenter.json` selects another file. The checked-in RUNTIME rooms are compared in [Runtime room configurations](#runtime-room-configurations).
 
 `hot-aisle-mapping.json` maps columns such as `C02` and `C03` to UI hot aisles such as `HA02`. Control codes in the JSON files are integration identifiers and must stay aligned with the code that resolves buttons, toggles, labels, and indicators.
 

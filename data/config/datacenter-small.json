@@ -1,0 +1,2541 @@
+{
+  "name": "Small 4x6x8 Runtime Test",
+  "dataInputMode": "UTILIZATION_DRIVEN",
+  "alertPolicy": {
+    "highUtilizationEnabled": false
+  },
+  "roomAirTemperature": {
+    "initialTemperatureCelsius": 24,
+    "environmentTemperatureCelsius": 24,
+    "effectiveThermalCapacityJoulesPerCelsius": 6666667,
+    "environmentHeatTransferWattsPerCelsius": 250
+  },
+  "rackCooling": {
+    "airDensityKilogramsPerCubicMeter": 1.204,
+    "airSpecificHeatJoulesPerKilogramKelvin": 1005,
+    "units": [
+      {
+        "code": "RACK-COOLING-C01-R02",
+        "column": "C01",
+        "rackCode": "R02",
+        "initialAirTemperatureCelsius": 24,
+        "effectiveAirThermalCapacityJoulesPerCelsius": 10000,
+        "roomHeatTransferWattsPerCelsius": 50,
+        "ratedAirflowCubicMetersPerSecond": 0.3,
+        "ratedCoolingCapacityWatts": 4000,
+        "supplyAirTemperatureCelsius": 18,
+        "ratedElectricalPowerWatts": 1000,
+        "heatRejectionDestination": "ROOM",
+        "initiallyEnabled": true
+      },
+      {
+        "code": "RACK-COOLING-C02-R05",
+        "column": "C02",
+        "rackCode": "R05",
+        "initialAirTemperatureCelsius": 24,
+        "effectiveAirThermalCapacityJoulesPerCelsius": 10000,
+        "roomHeatTransferWattsPerCelsius": 50,
+        "ratedAirflowCubicMetersPerSecond": 0.3,
+        "ratedCoolingCapacityWatts": 4000,
+        "supplyAirTemperatureCelsius": 18,
+        "ratedElectricalPowerWatts": 1000,
+        "heatRejectionDestination": "ROOM",
+        "initiallyEnabled": true
+      },
+      {
+        "code": "RACK-COOLING-C03-R02",
+        "column": "C03",
+        "rackCode": "R02",
+        "initialAirTemperatureCelsius": 24,
+        "effectiveAirThermalCapacityJoulesPerCelsius": 10000,
+        "roomHeatTransferWattsPerCelsius": 50,
+        "ratedAirflowCubicMetersPerSecond": 0.3,
+        "ratedCoolingCapacityWatts": 4000,
+        "supplyAirTemperatureCelsius": 18,
+        "ratedElectricalPowerWatts": 1000,
+        "heatRejectionDestination": "ROOM",
+        "initiallyEnabled": true
+      },
+      {
+        "code": "RACK-COOLING-C04-R05",
+        "column": "C04",
+        "rackCode": "R05",
+        "initialAirTemperatureCelsius": 24,
+        "effectiveAirThermalCapacityJoulesPerCelsius": 10000,
+        "roomHeatTransferWattsPerCelsius": 50,
+        "ratedAirflowCubicMetersPerSecond": 0.3,
+        "ratedCoolingCapacityWatts": 4000,
+        "supplyAirTemperatureCelsius": 18,
+        "ratedElectricalPowerWatts": 1000,
+        "heatRejectionDestination": "ROOM",
+        "initiallyEnabled": true
+      }
+    ]
+  },
+  "powerInputGranularity": "SERVER",
+  "temperatureInputGranularity": "AISLE",
+  "layout": {
+    "room": {
+      "code": "ROOM-01",
+      "name": "Small 4x6x8 Runtime Test"
+    },
+    "racks": [
+      {
+        "code": "R01",
+        "column": "C01",
+        "row": "R01",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R02",
+        "column": "C01",
+        "row": "R02",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R03",
+        "column": "C01",
+        "row": "R03",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R04",
+        "column": "C01",
+        "row": "R04",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R05",
+        "column": "C01",
+        "row": "R05",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R06",
+        "column": "C01",
+        "row": "R06",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R01",
+        "column": "C02",
+        "row": "R01",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R02",
+        "column": "C02",
+        "row": "R02",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R03",
+        "column": "C02",
+        "row": "R03",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R04",
+        "column": "C02",
+        "row": "R04",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R05",
+        "column": "C02",
+        "row": "R05",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R06",
+        "column": "C02",
+        "row": "R06",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R01",
+        "column": "C03",
+        "row": "R01",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R02",
+        "column": "C03",
+        "row": "R02",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R03",
+        "column": "C03",
+        "row": "R03",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R04",
+        "column": "C03",
+        "row": "R04",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R05",
+        "column": "C03",
+        "row": "R05",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R06",
+        "column": "C03",
+        "row": "R06",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R01",
+        "column": "C04",
+        "row": "R01",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R02",
+        "column": "C04",
+        "row": "R02",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R03",
+        "column": "C04",
+        "row": "R03",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R04",
+        "column": "C04",
+        "row": "R04",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R05",
+        "column": "C04",
+        "row": "R05",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      {
+        "code": "R06",
+        "column": "C04",
+        "row": "R06",
+        "slots": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      }
+    ],
+    "hotAisles": [
+      {
+        "code": "HA01",
+        "columns": [
+          "C01"
+        ]
+      },
+      {
+        "code": "HA02",
+        "columns": [
+          "C02",
+          "C03"
+        ]
+      },
+      {
+        "code": "HA03",
+        "columns": [
+          "C04"
+        ]
+      }
+    ]
+  },
+  "serverModels": [
+    {
+      "modelCode": "SRV-DEMO-001",
+      "manufacturer": "CPZ",
+      "model": "Demo Compute Server",
+      "idlePowerWatts": 100,
+      "maxPowerWatts": 300,
+      "thermalCapacityJoulesPerCelsius": 12000,
+      "heatDissipationWattsPerCelsius": 12,
+      "thermalProtection": {
+        "enabled": true,
+        "throttleTemperatureCelsius": 90,
+        "throttleRecoveryTemperatureCelsius": 85,
+        "throttledMaxUtilization": 0.4,
+        "shutdownTemperatureCelsius": 105,
+        "restartTemperatureCelsius": 70,
+        "minimumShutdownSeconds": 120,
+        "restartPolicy": "AUTOMATIC",
+        "shutdownPowerWatts": 5
+      }
+    },
+    {
+      "modelCode": "SRV-AI-001",
+      "manufacturer": "CPZ",
+      "model": "Demo AI Server",
+      "idlePowerWatts": 220,
+      "maxPowerWatts": 600,
+      "thermalCapacityJoulesPerCelsius": 12000,
+      "heatDissipationWattsPerCelsius": 12,
+      "thermalProtection": {
+        "enabled": true,
+        "throttleTemperatureCelsius": 90,
+        "throttleRecoveryTemperatureCelsius": 85,
+        "throttledMaxUtilization": 0.4,
+        "shutdownTemperatureCelsius": 105,
+        "restartTemperatureCelsius": 70,
+        "minimumShutdownSeconds": 120,
+        "restartPolicy": "AUTOMATIC",
+        "shutdownPowerWatts": 5
+      }
+    },
+    {
+      "modelCode": "SRV-STORAGE-001",
+      "manufacturer": "CPZ",
+      "model": "Demo Storage Server",
+      "idlePowerWatts": 150,
+      "maxPowerWatts": 450,
+      "thermalCapacityJoulesPerCelsius": 12000,
+      "heatDissipationWattsPerCelsius": 12,
+      "thermalProtection": {
+        "enabled": true,
+        "throttleTemperatureCelsius": 90,
+        "throttleRecoveryTemperatureCelsius": 85,
+        "throttledMaxUtilization": 0.4,
+        "shutdownTemperatureCelsius": 105,
+        "restartTemperatureCelsius": 70,
+        "minimumShutdownSeconds": 120,
+        "restartPolicy": "AUTOMATIC",
+        "shutdownPowerWatts": 5
+      }
+    }
+  ],
+  "servers": [
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S01",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "AI"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S02",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R01",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R02",
+      "slot": "S08",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "AI"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S05",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "AI"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S07",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R03",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S02",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "AI"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S04",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R04",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S01",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R05",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S06",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "AI"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S07",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C01",
+      "rackCode": "R06",
+      "slot": "S08",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S04",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "AI"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S05",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R01",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S01",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "AI"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S02",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R02",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R03",
+      "slot": "S08",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "AI"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S05",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "AI"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S07",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R04",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S02",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "AI"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S04",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R05",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S01",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C02",
+      "rackCode": "R06",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S07",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "AI"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R01",
+      "slot": "S08",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S04",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "AI"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S05",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R02",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S01",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "AI"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S02",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R03",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R04",
+      "slot": "S08",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "AI"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S05",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "AI"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S07",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R05",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S02",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "AI"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S04",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C03",
+      "rackCode": "R06",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S01",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S02",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R01",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S07",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "AI"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R02",
+      "slot": "S08",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S04",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "AI"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S05",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R03",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S01",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "AI"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S02",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S03",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R04",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.15,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S05",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S06",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S07",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R05",
+      "slot": "S08",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "AI"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S01",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.2,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S02",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.8,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S03",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.85,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S04",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 0.9,
+      "role": "GENERAL_PURPOSE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S05",
+      "modelCode": "SRV-AI-001",
+      "status": "OK",
+      "workloadFactor": 0.95,
+      "role": "AI"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S06",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.0,
+      "role": "DATABASE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S07",
+      "modelCode": "SRV-STORAGE-001",
+      "status": "OK",
+      "workloadFactor": 1.05,
+      "role": "STORAGE"
+    },
+    {
+      "column": "C04",
+      "rackCode": "R06",
+      "slot": "S08",
+      "modelCode": "SRV-DEMO-001",
+      "status": "OK",
+      "workloadFactor": 1.1,
+      "role": "GENERAL_PURPOSE"
+    }
+  ],
+  "temperature": {
+    "ambientTemperatureCelsius": 24,
+    "defaultInitialTemperatureCelsius": 30,
+    "thermalCapacityJoulesPerCelsius": 5000,
+    "heatDissipationWattsPerCelsius": 8
+  },
+  "cooling": {
+    "zones": [
+      {
+        "code": "ZONE-C01-TOP",
+        "columns": [
+          "C01"
+        ],
+        "rackCodes": [
+          "R01",
+          "R02"
+        ]
+      },
+      {
+        "code": "ZONE-C01-CENTER",
+        "columns": [
+          "C01"
+        ],
+        "rackCodes": [
+          "R03",
+          "R04"
+        ]
+      },
+      {
+        "code": "ZONE-C01-BOTTOM",
+        "columns": [
+          "C01"
+        ],
+        "rackCodes": [
+          "R05",
+          "R06"
+        ]
+      },
+      {
+        "code": "ZONE-C02-TOP",
+        "columns": [
+          "C02"
+        ],
+        "rackCodes": [
+          "R01",
+          "R02"
+        ]
+      },
+      {
+        "code": "ZONE-C02-CENTER",
+        "columns": [
+          "C02"
+        ],
+        "rackCodes": [
+          "R03",
+          "R04"
+        ]
+      },
+      {
+        "code": "ZONE-C02-BOTTOM",
+        "columns": [
+          "C02"
+        ],
+        "rackCodes": [
+          "R05",
+          "R06"
+        ]
+      },
+      {
+        "code": "ZONE-C03-TOP",
+        "columns": [
+          "C03"
+        ],
+        "rackCodes": [
+          "R01",
+          "R02"
+        ]
+      },
+      {
+        "code": "ZONE-C03-CENTER",
+        "columns": [
+          "C03"
+        ],
+        "rackCodes": [
+          "R03",
+          "R04"
+        ]
+      },
+      {
+        "code": "ZONE-C03-BOTTOM",
+        "columns": [
+          "C03"
+        ],
+        "rackCodes": [
+          "R05",
+          "R06"
+        ]
+      },
+      {
+        "code": "ZONE-C04-TOP",
+        "columns": [
+          "C04"
+        ],
+        "rackCodes": [
+          "R01",
+          "R02"
+        ]
+      },
+      {
+        "code": "ZONE-C04-CENTER",
+        "columns": [
+          "C04"
+        ],
+        "rackCodes": [
+          "R03",
+          "R04"
+        ]
+      },
+      {
+        "code": "ZONE-C04-BOTTOM",
+        "columns": [
+          "C04"
+        ],
+        "rackCodes": [
+          "R05",
+          "R06"
+        ]
+      }
+    ],
+    "supplyUnits": [
+      {
+        "code": "SUPPLY-C01-C02",
+        "ratedAirflowCubicMetersPerSecond": 4,
+        "ratedElectricalPowerWatts": 13333.333,
+        "initiallyEnabled": true,
+        "influences": [
+          {
+            "zoneCode": "ZONE-C01-TOP",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C01-CENTER",
+            "weight": 0.2
+          },
+          {
+            "zoneCode": "ZONE-C01-BOTTOM",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C02-TOP",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C02-CENTER",
+            "weight": 0.2
+          },
+          {
+            "zoneCode": "ZONE-C02-BOTTOM",
+            "weight": 0.15
+          }
+        ],
+        "ratedCoolingCapacityWatts": 40000,
+        "supplyAirTemperatureCelsius": 18
+      },
+      {
+        "code": "SUPPLY-C03-C04",
+        "ratedAirflowCubicMetersPerSecond": 4,
+        "ratedElectricalPowerWatts": 13333.333,
+        "initiallyEnabled": true,
+        "influences": [
+          {
+            "zoneCode": "ZONE-C03-TOP",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C03-CENTER",
+            "weight": 0.2
+          },
+          {
+            "zoneCode": "ZONE-C03-BOTTOM",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C04-TOP",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C04-CENTER",
+            "weight": 0.2
+          },
+          {
+            "zoneCode": "ZONE-C04-BOTTOM",
+            "weight": 0.15
+          }
+        ],
+        "ratedCoolingCapacityWatts": 40000,
+        "supplyAirTemperatureCelsius": 18
+      }
+    ],
+    "exhaustUnits": [
+      {
+        "code": "EXHAUST-C01",
+        "ratedAirflowCubicMetersPerSecond": 2,
+        "ratedElectricalPowerWatts": 1250,
+        "initiallyEnabled": true,
+        "influences": [
+          {
+            "zoneCode": "ZONE-C01-TOP",
+            "weight": 0.5
+          },
+          {
+            "zoneCode": "ZONE-C01-CENTER",
+            "weight": 0.3
+          },
+          {
+            "zoneCode": "ZONE-C01-BOTTOM",
+            "weight": 0.2
+          }
+        ]
+      },
+      {
+        "code": "EXHAUST-C02-C03",
+        "ratedAirflowCubicMetersPerSecond": 4,
+        "ratedElectricalPowerWatts": 2500,
+        "initiallyEnabled": true,
+        "influences": [
+          {
+            "zoneCode": "ZONE-C02-TOP",
+            "weight": 0.25
+          },
+          {
+            "zoneCode": "ZONE-C02-CENTER",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C02-BOTTOM",
+            "weight": 0.1
+          },
+          {
+            "zoneCode": "ZONE-C03-TOP",
+            "weight": 0.25
+          },
+          {
+            "zoneCode": "ZONE-C03-CENTER",
+            "weight": 0.15
+          },
+          {
+            "zoneCode": "ZONE-C03-BOTTOM",
+            "weight": 0.1
+          }
+        ]
+      },
+      {
+        "code": "EXHAUST-C04",
+        "ratedAirflowCubicMetersPerSecond": 2,
+        "ratedElectricalPowerWatts": 1250,
+        "initiallyEnabled": true,
+        "influences": [
+          {
+            "zoneCode": "ZONE-C04-TOP",
+            "weight": 0.5
+          },
+          {
+            "zoneCode": "ZONE-C04-CENTER",
+            "weight": 0.3
+          },
+          {
+            "zoneCode": "ZONE-C04-BOTTOM",
+            "weight": 0.2
+          }
+        ]
+      }
+    ],
+    "options": {
+      "airDensityKilogramsPerCubicMeter": 1.204,
+      "airSpecificHeatJoulesPerKilogramKelvin": 1005,
+      "initialInletAirTemperatureCelsius": 24,
+      "maximumRecirculationFraction": 0.95,
+      "residualRecirculationFraction": 0.1,
+      "effectiveZoneAirVolumeCubicMeters": 1666.67,
+      "recirculationResponseTimeSeconds": 300
+    }
+  }
+}
