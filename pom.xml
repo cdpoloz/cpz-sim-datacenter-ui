@@ -10,6 +10,31 @@
     <packaging>jar</packaging>
 
     <name>cpz-sim-datacenter-ui</name>
+    <description>Processing desktop interface for visualizing and controlling CPZ datacenter simulations.</description>
+    <url>https://github.com/cdpoloz/cpz-sim-datacenter-ui</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>cdpoloz</id>
+            <name>Carlos Polo Zamora</name>
+            <url>https://github.com/cdpoloz</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/cdpoloz/cpz-sim-datacenter-ui.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/cdpoloz/cpz-sim-datacenter-ui.git</developerConnection>
+        <url>https://github.com/cdpoloz/cpz-sim-datacenter-ui</url>
+        <tag>HEAD</tag>
+    </scm>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -24,14 +49,6 @@
         <jackson.version>2.21.4</jackson.version>
         <junit.version>5.12.2</junit.version>
     </properties>
-
-    <licenses>
-        <license>
-            <name>Apache License, Version 2.0</name>
-            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
-            <distribution>repo</distribution>
-        </license>
-    </licenses>
 
     <dependencies>
         <dependency>
@@ -83,6 +100,21 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
+
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
