@@ -68,9 +68,15 @@ Run commands from the repository root because configuration and assets are loade
 
 ### Install the CI revisions
 
+This `pom.xml` requires `io.github.cdpoloz:cpz-sim-foundation`,
+`io.github.cdpoloz:cpz-sim-runtime` and `io.github.cdpoloz:cpz-sim-datacenter`, all at
+`0.1.0-SNAPSHOT`. None of the three is published to Maven Central, so those versions cannot
+be resolved from a remote repository: install them locally from the commits pinned below,
+in the order foundation, runtime, datacenter.
+
 Run the following in Bash from the UI repository root using JDK 26. The three
-commits match the [UI test workflow](.github/workflows/ui-tests.yml). The
-datacenter artifact can have the same Maven coordinates at different commits,
+commits match the [UI test workflow](.github/workflows/ui-tests.yml). A `0.1.0-SNAPSHOT`
+is mutable and the same coordinates can hold a different build at a different commit,
 so install and verify using a fresh Maven repository. Keep the shell variables
 for the build and examples.
 
@@ -89,9 +95,9 @@ checkout_pinned() {
 
 (
   set -e
-  checkout_pinned "$sim_build/foundation" cpz-sim-foundation 2057108ba0473c18a215e87de47ded07ae4017ee
-  checkout_pinned "$sim_build/runtime" cpz-sim-runtime 4e219e044a05e1e52c25432dbab43a36b9aed6df
-  checkout_pinned "$sim_backend" cpz-sim-datacenter 4d364ad19a65ba4533bd4d032d6da9cea6c9556d
+  checkout_pinned "$sim_build/foundation" cpz-sim-foundation 1132896827812473e9f6edabe6c88995e0e38989
+  checkout_pinned "$sim_build/runtime" cpz-sim-runtime 756d94acb4cd5c54641210121d0d04c2d1487f7c
+  checkout_pinned "$sim_backend" cpz-sim-datacenter 93c3bd37a07085dd27a2b9dc0060ca95f58f2566
 
   mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/foundation/pom.xml" -DskipTests install
   mvn -B -ntp -Dmaven.repo.local="$sim_maven_repo" -f "$sim_build/runtime/pom.xml" -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip=true install

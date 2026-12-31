@@ -20,19 +20,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: cdpoloz/cpz-sim-foundation
-          ref: 2057108ba0473c18a215e87de47ded07ae4017ee
+          ref: 1132896827812473e9f6edabe6c88995e0e38989
           path: dependencies/foundation
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: cdpoloz/cpz-sim-runtime
-          ref: 4e219e044a05e1e52c25432dbab43a36b9aed6df
+          ref: 756d94acb4cd5c54641210121d0d04c2d1487f7c
           path: dependencies/runtime
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: cdpoloz/cpz-sim-datacenter
-          ref: 4d364ad19a65ba4533bd4d032d6da9cea6c9556d
+          ref: 93c3bd37a07085dd27a2b9dc0060ca95f58f2566
           path: cpz-sim-datacenter
           persist-credentials: false
       - uses: actions/setup-java@v4
